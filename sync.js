@@ -31,14 +31,14 @@ async function run(){
   for(const u of local){
     if(u.owner&&u.owner!=uid)continue; // belongs to another account
     const m=cloud.get(u.id);
-    if(m&&m.deleted&&!u.restored){await db('readwrite',s=>s.delete(u.id));continue}
+    if(m&&m.deleted&&!u.restored){await db('readwrite',s=>s.delete(u.id));drop(u.id);continue}
     if(!m||m.deleted||(u.ver||0)>(m.ver||0))await upload(u);
-    else if((m.ver||0)>(u.ver||0)){Object.assign(u,await download(u.id,m));frames[u.id]?.remove();delete frames[u.id]}
+    else if((m.ver||0)>(u.ver||0)){Object.assign(u,await download(u.id,m));drop(u.id)}
     delete u.restored;u.owner=uid;await db('readwrite',s=>s.put(u));
   }
   const have=new Set(local.map(u=>u.id)),gone=new Set(load('del',[]).map(d=>d.id));
   for(const[id,m]of cloud)if(!m.deleted&&!have.has(id)&&!gone.has(id)){
-    const u=await download(id,m);u.owner=uid;await db('readwrite',s=>s.put(u));
+    const u=await download(id,m);u.owner=uid;await db('readwrite',s=>s.put(u));drop(id);
   }
 }
 window.sync=async()=>{
