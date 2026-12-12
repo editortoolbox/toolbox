@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF Merger Studio</title>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 650px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0; font-size: 18px; color: #4fc3f7; }
+
+    .top-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    input[type="file"] {
+      flex: 1; min-width: 200px; background: #14171d; border: 1px dashed #4fc3f7;
+      padding: 9px; border-radius: 8px; color: #fff; font-size: 13px;
+    }
+
+    .stats-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #14171d; padding: 8px 12px; border-radius: 7px; border: 1px solid #2e3646;
+      margin-top: 10px; font-size: 12px; color: #9aa5b1;
+    }
+    .stats-bar strong { color: #4fc3f7; }
+
+    .file-list {
+      display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+      max-height: 400px; overflow-y: auto;
+    }
+    .file-item {
+      background: #14171d; border: 1px solid #2e3646; border-left: 3px solid #0288d1;
+      border-radius: 7px; padding: 9px 10px; display: flex; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    .file-meta { flex: 1; min-width: 0; }
+    .file-name {
+      font-size: 13px; font-weight: bold; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: auto;
+    }
+    .file-sub { font-size: 11px; color: #9aa5b1; margin-top: 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .file-sub input.range-inp {
+      width: 85px; background: #1e232d; border: 1px solid #3c4657; color: #fff;
+      padding: 2px 5px; border-radius: 4px; font-size: 11px; text-align: center;
+    }
+
+    .item-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .item-btns button {
+      background: #262d38; color: #fff; border: 1px solid #3c4657; padding: 5px 8px;
+      border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
+    .item-btns button:disabled { opacity: 0.3; cursor: not-allowed; }
+    .item-btns button.del { background: #c62828; border-color: #e53935; }
+
+    .name-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .name-row label { font-size: 12px; color: #9aa5b1; white-space: nowrap; }
+    .name-row input {
+      flex: 1; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-bar { font-size: 12px; color: #9aa5b1; margin-top: 8px; min-height: 16px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>📑 PDF Merger Studio</h1>
+    <div class="top-actions">
+      <input type="file" id="pdfFilesInput" accept="application/pdf,.pdf" multiple />
+      <button onclick="clearAll()" id="clearBtn" disabled style="background:#37474f; color:#fff; border:none; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer;">Clear All</button>
+    </div>
+
+    <div class="stats-bar">
+      <span>Files: <strong id="fileCount">0</strong></span>
+      <span>Total Pages: <strong id="totalPages">0</strong></span>
+      <span>Total Size: <strong id="totalSize">0 B</strong></span>
+    </div>
+
+    <div class="file-list" id="fileList"></div>
+  </div>
+
+  <div class="card">
+    <div class="name-row">
+      <label>Output File:</label>
+      <input type="text" id="outFileName" value="Merged_Document.pdf" />
+    </div>
+
+    <button id="mergeBtn" class="main-btn primary" disabled onclick="mergePDFs()">🔗 Merge PDFs</button>
+    <div class="status-bar" id="statusText">Ready</div>
+    <button id="downloadBtn" class="main-btn success" onclick="downloadMerged()">💾 Download Merged PDF</button>
+  </div>
+</div>
+
+<script>
+  // Store loaded PDF entries: [{ id, name, size, pageCount, bytes, rangeStr }]
+  let pdfQueue = [];
+  let mergedBlobUrl = null;
+
+  const pdfFilesInput = document.getElementById('pdfFilesInput');
+  const fileListEl = document.getElementById('fileList');
+  const mergeBtn = document.getElementById('mergeBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusText = document.getElementById('statusText');
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  pdfFilesInput.addEventListener('change', async e => {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+    statusText.innerText = 'Loading...';
+    downloadBtn.style.display = 'none';
+
+    for (const file of files) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+        pdfQueue.push({
+          id: Math.random(),
+          name: file.name,
+          size: file.size,
+          pageCount: doc.getPageCount(),
+          bytes: bytes,
+          rangeStr: ''
+        });
+      } catch (err) {
+        statusText.innerText = `Error (${file.name}): ${err.message}`;
+      }
+    }
+
+    pdfFilesInput.value = '';
+    statusText.innerText = 'Ready';
+    renderQueue();
+  });
+
+  function renderQueue() {
+    fileListEl.innerHTML = '';
+    let sumPages = 0;
+    let sumBytes = 0;
+
+    pdfQueue.forEach((item, idx) => {
+      sumPages += item.pageCount;
+      sumBytes += item.size;
+
+      const row = document.createElement('div');
+      row.className = 'file-item';
+      row.innerHTML = `
+        <div class="file-meta">
+          <div class="file-name">${idx + 1}. ${item.name}</div>
+          <div class="file-sub">
+            <span>${item.pageCount} Pages • ${formatBytes(item.size)}</span>
+            <span>Pages: <input type="text" class="range-inp" placeholder="All (e.g. 1-5)" value="${item.rangeStr}" onchange="updateRange(${item.id}, this.value)" /></span>
+          </div>
+        </div>
+        <div class="item-btns">
+          <button onclick="moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+          <button onclick="moveItem(${idx}, 1)" ${idx === pdfQueue.length - 1 ? 'disabled' : ''}>▼</button>
+          <button class="del" onclick="removeItem(${idx})">✖</button>
+        </div>
+      `;
+      fileListEl.appendChild(row);
+    });
+
+    document.getElementById('fileCount').innerText = pdfQueue.length;
+    document.getElementById('totalPages').innerText = sumPages;
+    document.getElementById('totalSize').innerText = formatBytes(sumBytes);
+
+    mergeBtn.disabled = pdfQueue.length < 1;
+    clearBtn.disabled = pdfQueue.length === 0;
+  }
+
+  window.updateRange = (id, val) => {
+    const it = pdfQueue.find(x => x.id === id);
+    if (it) it.rangeStr = val.trim();
+  };
+
+  window.moveItem = (idx, dir) => {
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= pdfQueue.length) return;
+    const tmp = pdfQueue[idx];
+    pdfQueue[idx] = pdfQueue[newIdx];
+    pdfQueue[newIdx] = tmp;
+    renderQueue();
+  };
+
+  window.removeItem = (idx) => {
+    pdfQueue.splice(idx, 1);
+    renderQueue();
+  };
+
+  function clearAll() {
+    pdfQueue = [];
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Ready';
+    renderQueue();
+  }
+
+  function parseIndices(rangeStr, maxPages) {
+    if (!rangeStr) {
+      return Array.from({ length: maxPages }, (_, i) => i);
+    }
+    const indices = [];
+    rangeStr.split(',').forEach(part => {
+      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        const step = a <= b ? 1 : -1;
+        for (let p = a; step > 0 ? p <= b : p >= b; p += step) {
+          if (p >= 1 && p <= maxPages) indices.push(p - 1);
+        }
+      } else {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= maxPages) indices.push(n - 1);
+      }
+    });
+    return indices.length ? indices : Array.from({ length: maxPages }, (_, i) => i);
+  }
+
+  async function mergePDFs() {
+    if (!pdfQueue.length) return;
+    mergeBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Merging...';
+
+    try {
+      const { PDFDocument } = PDFLib;
+      const mergedPdf = await PDFDocument.create();
+
+      for (let i = 0; i < pdfQueue.length; i++) {
+        const item = pdfQueue[i];
+        statusText.innerText = `Merging ${i + 1} / ${pdfQueue.length}...`;
+        const srcDoc = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+        const pageIndices = parseIndices(item.rangeStr, srcDoc.getPageCount());
+        const copiedPages = await mergedPdf.copyPages(srcDoc, pageIndices);
+        copiedPages.forEach(p => mergedPdf.addPage(p));
+      }
+
+      const finalBytes = await mergedPdf.save({ useObjectStreams: true });
+      if (mergedBlobUrl) URL.revokeObjectURL(mergedBlobUrl);
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      mergedBlobUrl = URL.createObjectURL(blob);
+
+      statusText.innerText = `Completed (${mergedPdf.getPageCount()} Pages • ${formatBytes(finalBytes.byteLength)})`;
+      downloadBtn.style.display = 'block';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      mergeBtn.disabled = false;
+    }
+  }
+
+  function downloadMerged() {
+    if (!mergedBlobUrl) return;
+    let fname = document.getElementById('outFileName').value.trim() || 'Merged_Document.pdf';
+    if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+    const a = document.createElement('a');
+    a.href = mergedBlobUrl;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+</script>
+</body>
+</html>

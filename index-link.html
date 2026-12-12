@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Exact 1-Tap PDF Index Linker</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; display: flex; flex-direction: column; min-height: 100vh; }
+
+    header {
+      background: #0f1217; padding: 10px 12px; border-bottom: 1px solid #2a313d;
+      display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 50;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    h1 { font-size: 15px; margin: 0; color: #4fc3f7; }
+
+    input[type="file"] {
+      background: #1e242e; color: #fff; border: 1px solid #4fc3f7; padding: 4px 6px;
+      border-radius: 6px; font-size: 12px; max-width: 210px;
+    }
+    button {
+      background: #262d38; color: #fff; border: 1px solid #3c4657; padding: 7px 10px;
+      border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
+    button.primary { background: #0288d1; border-color: #039be5; }
+    button.success { background: #2e7d32; border-color: #43a047; }
+    button.mode-on { background: #ef6c00; border-color: #ff9800; }
+    button:disabled { opacity: 0.4; }
+
+    input[type="text"], input[type="number"] {
+      background: #14171d; border: 1px solid #3c4657; color: #fff; padding: 6px;
+      border-radius: 5px; font-size: 14px; text-align: center;
+      direction: ltr; unicode-bidi: isolate;
+    }
+
+    .bar-info {
+      background: #1b2029; padding: 6px 12px; font-size: 12px; color: #ffd54f;
+      border-bottom: 1px solid #2a313d;
+    }
+
+    .viewer {
+      flex: 1; display: flex; justify-content: center; align-items: flex-start;
+      padding: 12px 12px 80px 12px; background: #1e232c; overflow: auto;
+    }
+    .page-box { position: relative; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.6); }
+    canvas { display: block; max-width: 100%; height: auto; }
+
+    /* Normal link strip height */
+    .link-strip {
+      position: absolute; left: 4%; right: 4%; height: 24px; transform: translateY(-50%);
+      background: rgba(0, 230, 118, 0.34); border: 1.5px solid #00c853; border-radius: 4px;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 6px;
+      font-size: 11px; font-weight: bold; color: #00251a; text-shadow: 0 0 2px #fff;
+      z-index: 10; cursor: pointer;
+    }
+
+    .link-strip.sel { background: rgba(255, 152, 0, 0.52); border-color: #ff9800; z-index: 11; }
+    .link-strip span { cursor: pointer; padding: 2px 4px; }
+
+    #nudgeBar {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      background: #0f1217; border-top: 1px solid #ff9800; padding: 8px 10px; align-items: center; gap: 8px;
+    }
+    #nudgeBar .lbl { flex: 1; font-size: 12px; color: #ffd54f; }
+    #nudgeBar button { min-width: 56px; height: 46px; font-size: 20px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+
+    #tapModal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      justify-content: center; align-items: center; z-index: 100; padding: 15px;
+    }
+    .modal-card {
+      background: #1e232d; border: 1px solid #4fc3f7; border-radius: 12px;
+      padding: 18px; width: 100%; max-width: 310px; text-align: center;
+    }
+    .modal-card h3 { margin: 0 0 10px 0; color: #4fc3f7; font-size: 16px; }
+    .modal-card input { width: 100%; font-size: 20px; padding: 10px; margin-bottom: 8px; }
+    .modal-btns { display: flex; gap: 8px; margin-top: 12px; }
+    .modal-btns button { flex: 1; padding: 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <h1>⚡ Exact PDF Index Linker</h1>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" />
+  </div>
+  <div class="row">
+    <div style="display:flex; align-items:center; gap:4px;">
+      <button id="prevBtn" disabled>◀</button>
+      <input type="text" inputmode="numeric" id="pgInput" style="width:56px;" disabled />
+      <span id="pgTotal" style="font-size:12px;">/ 0</span>
+      <button id="nextBtn" disabled>▶</button>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:4px; font-size:12px;">
+      <span>Offset:</span>
+      <input type="text" inputmode="numeric" id="offsetInput" value="0" style="width:54px;" />
+    </div>
+
+    <button id="tapModeBtn" class="mode-on" disabled>👆 Tap: ON</button>
+    <button id="saveBtn" class="success" disabled>💾 Save (<span id="countBadge">0</span>)</button>
+  </div>
+</header>
+
+<div class="bar-info">
+  Index page par jis unwan par link lagana ho wahan TAP karein. Patti par <b>➡ P.XX</b> karke jump test karein.
+</div>
+
+<div class="viewer" id="viewer">
+  <div class="page-box" id="pageBox" style="display:none;">
+    <canvas id="pdfCanvas"></canvas>
+    <div id="overlay"></div>
+  </div>
+</div>
+
+<div id="nudgeBar">
+  <span class="lbl" id="nudgeLbl"></span>
+  <button id="upBtn">▲</button>
+  <button id="downBtn">▼</button>
+  <button id="doneBtn" class="success">✔</button>
+</div>
+
+<div id="tapModal">
+  <div class="modal-card">
+    <h3>Target Page Number Dalein</h3>
+    <input type="text" inputmode="numeric" id="bookPgInput" placeholder="e.g. 3" autocomplete="off" />
+    <div id="previewCalc" style="font-size:12px; color:#4fc3f7; min-height:18px;"></div>
+    <div class="modal-btns">
+      <button id="cancelBtn">Cancel</button>
+      <button id="okBtn" class="primary">Add Link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+
+  let pdfBytes = null, pdfDoc = null, totalPages = 0, currPage = 1;
+  let selectedId = null, tapMode = true, links = [], pendingYRatio = 0, origFileName = "Clickable_Book.pdf";
+
+  const fileInput = document.getElementById('fileInput');
+  const pageBox = document.getElementById('pageBox');
+  const viewer = document.getElementById('viewer');
+  const canvas = document.getElementById('pdfCanvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const pgInput = document.getElementById('pgInput');
+  const offsetInput = document.getElementById('offsetInput');
+  const bookPgInput = document.getElementById('bookPgInput');
+  const tapModeBtn = document.getElementById('tapModeBtn');
+  const saveBtn = document.getElementById('saveBtn');
+
+  function normalizeNumberString(raw, allowNegative = false) {
+    if (!raw) return '';
+    let s = String(raw)
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+    if (allowNegative) {
+      s = s.replace(/[^0-9-]/g, '');
+      const neg = s.startsWith('-');
+      s = (neg ? '-' : '') + s.replace(/-/g, '');
+      return s;
+    }
+    return s.replace(/[^0-9]/g, '');
+  }
+
+  function parseCleanInt(raw, allowNegative = false) {
+    const clean = normalizeNumberString(raw, allowNegative);
+    if (!clean || clean === '-') return NaN;
+    return parseInt(clean, 10);
+  }
+
+  bookPgInput.addEventListener('input', function () {
+    const clean = normalizeNumberString(this.value, false);
+    if (this.value !== clean) this.value = clean;
+    const bp = parseCleanInt(clean, false);
+    const off = parseCleanInt(offsetInput.value, true) || 0;
+    document.getElementById('previewCalc').innerText = !isNaN(bp) ? `Target PDF Page #${bp + off} (Entered: ${bp})` : '';
+  });
+
+  offsetInput.addEventListener('input', function () {
+    const clean = normalizeNumberString(this.value, true);
+    if (this.value !== clean) this.value = clean;
+    drawStrips();
+    const bp = parseCleanInt(bookPgInput.value, false);
+    const off = parseCleanInt(clean, true) || 0;
+    document.getElementById('previewCalc').innerText = !isNaN(bp) ? `Target PDF Page #${bp + off} (Entered: ${bp})` : '';
+  });
+
+  pgInput.addEventListener('input', function () {
+    const clean = normalizeNumberString(this.value, false);
+    if (this.value !== clean) this.value = clean;
+  });
+
+  fileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origFileName = file.name.replace(/\.pdf$/i, '') + '_Clickable.pdf';
+    const reader = new FileReader();
+    reader.onload = async ev => {
+      pdfBytes = new Uint8Array(ev.target.result);
+      pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      totalPages = pdfDoc.numPages;
+      currPage = 1;
+      selectedId = null;
+      links = [];
+      updateCount();
+
+      pageBox.style.display = 'block';
+      ['prevBtn', 'nextBtn', 'pgInput', 'tapModeBtn', 'saveBtn'].forEach(id => document.getElementById(id).disabled = false);
+      renderPage(currPage);
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  async function renderPage(num) {
+    const page = await pdfDoc.getPage(num);
+    const viewport = page.getViewport({ scale: 1.6 });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    pgInput.value = String(currPage);
+    document.getElementById('pgTotal').innerText = `/ ${totalPages}`;
+    viewer.scrollTop = 0;
+    drawStrips();
+  }
+
+  function drawStrips() {
+    overlay.innerHTML = '';
+    const offset = parseCleanInt(offsetInput.value, true) || 0;
+    const dispH = canvas.clientHeight || canvas.height;
+
+    links.filter(l => l.srcPage === currPage).forEach(l => {
+      const targetPdf = l.bookPage + offset;
+      const strip = document.createElement('div');
+      strip.className = 'link-strip' + (l.id === selectedId ? ' sel' : '');
+      strip.onclick = ev => { ev.stopPropagation(); selectedId = l.id; drawStrips(); };
+      strip.style.top = (l.yRatio * dispH) + 'px';
+      strip.innerHTML = `
+        <span onclick="testJump(event, ${targetPdf})">➡ P.${targetPdf} (Pg ${l.bookPage})</span>
+        <span style="color:#b71c1c; padding:0 4px;" onclick="deleteStrip(event, ${l.id})">✖</span>
+      `;
+      overlay.appendChild(strip);
+    });
+    updateBar();
+  }
+
+  window.testJump = (e, targetPdf) => {
+    e.stopPropagation();
+    if (targetPdf >= 1 && targetPdf <= totalPages) {
+      currPage = targetPdf;
+      renderPage(currPage);
+    } else {
+      alert(`Target PDF page ${targetPdf} range (1 - ${totalPages}) se bahar hai.`);
+    }
+  };
+
+  window.deleteStrip = (e, id) => {
+    e.stopPropagation();
+    if (selectedId === id) selectedId = null;
+    links = links.filter(l => l.id !== id);
+    updateCount();
+    drawStrips();
+  };
+
+  function updateCount() {
+    document.getElementById('countBadge').innerText = links.length;
+  }
+
+  function updateBar() {
+    const l = links.find(x => x.id === selectedId && x.srcPage === currPage);
+    const bar = document.getElementById('nudgeBar');
+    if (!l) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    const off = parseCleanInt(offsetInput.value, true) || 0;
+    document.getElementById('nudgeLbl').innerText = `Pg ${l.bookPage} → PDF P.${l.bookPage + off} : ▲ ▼ se adjust karein`;
+  }
+
+  function nudge(dir) {
+    const l = links.find(x => x.id === selectedId);
+    if (!l) return;
+    const dispH = canvas.clientHeight || canvas.height;
+    l.yRatio = Math.min(1, Math.max(0, l.yRatio + dir / dispH));
+    const strip = overlay.querySelector('.link-strip.sel');
+    if (strip) strip.style.top = (l.yRatio * dispH) + 'px';
+  }
+
+  function holdBtn(id, dir) {
+    const b = document.getElementById(id);
+    let t = null, iv = null;
+    const stop = () => { clearTimeout(t); clearInterval(iv); t = iv = null; };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      nudge(dir);
+      t = setTimeout(() => { iv = setInterval(() => nudge(dir), 30); }, 350);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  holdBtn('upBtn', -1);
+  holdBtn('downBtn', 1);
+  document.getElementById('doneBtn').onclick = () => { selectedId = null; drawStrips(); };
+
+  window.addEventListener('resize', () => { if (pdfDoc) drawStrips(); });
+
+  document.getElementById('prevBtn').onclick = () => { if (currPage > 1) { currPage--; renderPage(currPage); } };
+  document.getElementById('nextBtn').onclick = () => { if (currPage < totalPages) { currPage++; renderPage(currPage); } };
+  pgInput.onchange = () => {
+    const p = parseCleanInt(pgInput.value, false);
+    if (p >= 1 && p <= totalPages) { currPage = p; renderPage(currPage); }
+    else { pgInput.value = String(currPage); }
+  };
+
+  tapModeBtn.onclick = () => {
+    tapMode = !tapMode;
+    tapModeBtn.innerText = tapMode ? "👆 Tap: ON" : "✋ Scroll";
+    tapModeBtn.className = tapMode ? "mode-on" : "";
+  };
+
+  canvas.addEventListener('click', e => {
+    if (!tapMode) return;
+    const rect = canvas.getBoundingClientRect();
+    const clickY = e.clientY - rect.top;
+    pendingYRatio = Math.min(1, Math.max(0, clickY / rect.height));
+
+    bookPgInput.value = '';
+    document.getElementById('previewCalc').innerText = '';
+    document.getElementById('tapModal').style.display = 'flex';
+    setTimeout(() => bookPgInput.focus(), 80);
+  });
+
+  document.getElementById('cancelBtn').onclick = () => { document.getElementById('tapModal').style.display = 'none'; };
+
+  document.getElementById('okBtn').onclick = () => {
+    const bp = parseCleanInt(bookPgInput.value, false);
+    const off = parseCleanInt(offsetInput.value, true) || 0;
+    const targetPdf = bp + off;
+    if (isNaN(bp) || isNaN(targetPdf) || targetPdf < 1 || targetPdf > totalPages) {
+      alert(`Sahi page number dalein (PDF range: 1 - ${totalPages})`);
+      return;
+    }
+    const nid = Date.now() + Math.floor(Math.random() * 1000);
+    links.push({ id: nid, srcPage: currPage, bookPage: bp, yRatio: pendingYRatio });
+    selectedId = nid;
+    document.getElementById('tapModal').style.display = 'none';
+    updateCount();
+    drawStrips();
+  };
+
+  bookPgInput.addEventListener('keypress', e => {
+    if (e.key === 'Enter') document.getElementById('okBtn').click();
+  });
+
+  saveBtn.onclick = async () => {
+    if (!links.length) { alert("Pehle kam se kam ek link banayein!"); return; }
+    const off = parseCleanInt(offsetInput.value, true) || 0;
+    saveBtn.disabled = true;
+    saveBtn.innerText = "⏳ Saving...";
+
+    try {
+      const { PDFDocument, PDFName, PDFNumber, PDFNull } = PDFLib;
+      const pdfDocLib = await PDFDocument.load(pdfBytes);
+      const pages = pdfDocLib.getPages();
+
+      links.forEach(l => {
+        const targetPdf = Number(l.bookPage) + Number(off);
+        if (targetPdf < 1 || targetPdf > pages.length) return;
+        const srcPage = pages[l.srcPage - 1];
+        const targetPage = pages[targetPdf - 1];
+
+        const crop = srcPage.getCropBox();
+        const xMin = crop.x;
+        const yMin = crop.y;
+        const boxW = crop.width;
+        const boxH = crop.height;
+
+        // Normal 22pt height box (±11pt around tapped line) inside CropBox
+        const centerY = yMin + boxH * (1 - l.yRatio);
+        const y1 = Math.max(yMin, centerY - 11);
+        const y2 = Math.min(yMin + boxH, centerY + 11);
+        const x1 = xMin + 24;
+        const x2 = xMin + boxW - 24;
+
+        const destArray = pdfDocLib.context.obj([
+          targetPage.ref,
+          PDFName.of('XYZ'),
+          PDFNull,
+          PDFNull,
+          PDFNull
+        ]);
+
+        const actionDict = pdfDocLib.context.obj({
+          Type: PDFName.of('Action'),
+          S: PDFName.of('GoTo'),
+          D: destArray
+        });
+
+        const annotDict = pdfDocLib.context.obj({
+          Type: PDFName.of('Annot'),
+          Subtype: PDFName.of('Link'),
+          Rect: [
+            PDFNumber.of(x1),
+            PDFNumber.of(y1),
+            PDFNumber.of(x2),
+            PDFNumber.of(y2)
+          ],
+          Border: [PDFNumber.of(0), PDFNumber.of(0), PDFNumber.of(0)],
+          H: PDFName.of('I'),
+          A: actionDict
+        });
+
+        const annotRef = pdfDocLib.context.register(annotDict);
+        srcPage.node.addAnnot(annotRef);
+      });
+
+      const outBytes = await pdfDocLib.save();
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = origFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (err) {
+      alert("Error: " + err.message);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = `💾 Save (<span id="countBadge">${links.length}</span>)`;
+    }
+  };
+</script>
+</body>
+</html>

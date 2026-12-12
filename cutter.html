@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF Splitter & 2-in-1 / 4-in-1 Multi-Page Cutter</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 700px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0; font-size: 18px; color: #4fc3f7; }
+
+    input[type="file"] {
+      width: 100%; background: #14171d; border: 1px dashed #4fc3f7; padding: 10px;
+      border-radius: 8px; color: #fff; font-size: 13px; margin-top: 10px;
+    }
+
+    .tabs { display: flex; gap: 8px; margin-top: 12px; }
+    .tab-btn {
+      flex: 1; padding: 11px; border-radius: 8px; border: 1px solid #3c4657;
+      background: #14171d; color: #cbd2d9; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn.active { background: #0288d1; border-color: #039be5; color: #fff; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 500px) { .grid { grid-template-columns: 1fr; } }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+
+    .preview-box {
+      margin-top: 12px; background: #14171d; padding: 10px; border-radius: 8px;
+      border: 1px solid #2e3646; display: none; flex-direction: column; align-items: center;
+    }
+    .spread-stage {
+      position: relative; display: inline-block; max-width: 100%; background: #fff;
+    }
+    .spread-stage canvas {
+      display: block; width: 100%; max-width: 100%; height: auto; border: 1px solid #3c4657;
+    }
+    .cut-line-v {
+      position: absolute; top: 0; bottom: 0; width: 2.5px; background: #ff1744;
+      box-shadow: 0 0 6px #ff1744; pointer-events: none; z-index: 15;
+    }
+    .cut-line-h {
+      position: absolute; left: 0; right: 0; height: 2.5px; background: #ff1744;
+      box-shadow: 0 0 6px #ff1744; pointer-events: none; z-index: 15;
+    }
+    .badge-layer {
+      position: absolute; inset: 0; pointer-events: none; z-index: 20;
+    }
+    .quad-badge {
+      position: absolute; transform: translate(-50%, -50%);
+      background: rgba(15, 18, 23, 0.88); color: #00e676; padding: 3px 8px;
+      border-radius: 5px; font-size: 11px; font-weight: bold; border: 1.5px solid #00e676;
+      white-space: nowrap;
+    }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-line {
+      display: flex; justify-content: space-between; font-size: 12px; color: #9aa5b1; margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>✂️ PDF Splitter & 2-in-1 / 4-in-1 Page Cutter</h1>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
+    <div class="status-line">
+      <span id="fileInfo">No file loaded</span>
+      <span id="pageTotalLabel">Pages: 0</span>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabExtract">1. Extract / Split Pages</button>
+      <button type="button" class="tab-btn" id="tabSpread">2. 2-in-1 / 4-in-1 Cutter</button>
+    </div>
+  </div>
+
+  <!-- MODE 1: EXTRACT / SPLIT SPECIFIC PAGES -->
+  <div class="card" id="panelExtract">
+    <div class="grid">
+      <div class="field">
+        <label>Pages to Extract (e.g. 1-5, 8, 12-20):</label>
+        <input type="text" id="extractRange" placeholder="e.g. 1-10, 15" />
+      </div>
+      <div class="field">
+        <label>Output File Name:</label>
+        <input type="text" id="extractFileName" value="Extracted_Pages.pdf" />
+      </div>
+    </div>
+    <button type="button" id="extractBtn" class="main-btn primary" disabled>📄 Create Split PDF</button>
+  </div>
+
+  <!-- MODE 2: 2-IN-1 & 4-IN-1 MULTI-PAGE CUTTER -->
+  <div class="card" id="panelSpread" style="display:none;">
+    <div class="grid">
+      <div class="field">
+        <label>Layout Mode (Pages per Sheet):</label>
+        <select id="layoutMode">
+          <option value="2v" selected>2 Pages (Side by Side | Left & Right)</option>
+          <option value="2h">2 Pages (Top & Bottom)</option>
+          <option value="4grid">4 Pages (2×2 Grid — 4-up Sheet)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Page Sequence Order (1, 2, 3, 4...):</label>
+        <select id="readingOrder"></select>
+      </div>
+      <div class="field" id="vSliderWrap">
+        <label>Vertical Cut Line (<span id="vPctVal">50</span>%):</label>
+        <input type="range" id="vPctRange" min="35" max="65" step="0.5" value="50" />
+      </div>
+      <div class="field" id="hSliderWrap" style="display:none;">
+        <label>Horizontal Cut Line (<span id="hPctVal">50</span>%):</label>
+        <input type="range" id="hPctRange" min="35" max="65" step="0.5" value="50" />
+      </div>
+      <div class="field">
+        <label>Pages Range (Empty = All Pages):</label>
+        <input type="text" id="spreadRange" placeholder="All Pages (e.g. 1-20)" />
+      </div>
+      <div class="field">
+        <label>Output File Name:</label>
+        <input type="text" id="spreadFileName" value="Single_Pages_1by1.pdf" />
+      </div>
+    </div>
+
+    <div class="preview-box" id="spreadPreviewBox">
+      <div style="width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:11px; color:#9aa5b1;">
+        <span>Cut Preview (Sheet <span id="prevPgNum">1</span>)</span>
+        <div>
+          <button type="button" id="prevPrevBtn" style="background:#262d38; color:#fff; border:1px solid #3c4657; border-radius:4px; padding:3px 9px; cursor:pointer;">◀</button>
+          <button type="button" id="nextPrevBtn" style="background:#262d38; color:#fff; border:1px solid #3c4657; border-radius:4px; padding:3px 9px; cursor:pointer;">▶</button>
+        </div>
+      </div>
+      <div class="spread-stage">
+        <canvas id="spreadCanvas"></canvas>
+        <div class="cut-line-v" id="cutLineV"></div>
+        <div class="cut-line-h" id="cutLineH" style="display:none;"></div>
+        <div class="badge-layer" id="badgeLayer"></div>
+      </div>
+    </div>
+
+    <button type="button" id="spreadBtn" class="main-btn primary" disabled>✂️ Cut & Merge 1-by-1 Sequential PDF</button>
+  </div>
+
+  <div class="card" style="padding:12px 15px;">
+    <div class="status-line" style="margin:0;">
+      <span id="statusText">Ready</span>
+      <span id="outInfoText"></span>
+    </div>
+    <button type="button" id="downloadBtn" class="main-btn success">💾 Download PDF</button>
+  </div>
+</div>
+
+<script>
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  }
+
+  let normalizedPdfBytes = null, pdfDocJS = null, totalPages = 0, previewPage = 1;
+  let outputBlobUrl = null, outputDownloadName = "Output.pdf";
+
+  const tabExtract = document.getElementById('tabExtract');
+  const tabSpread = document.getElementById('tabSpread');
+  const panelExtract = document.getElementById('panelExtract');
+  const panelSpread = document.getElementById('panelSpread');
+  const pdfInput = document.getElementById('pdfInput');
+  const extractBtn = document.getElementById('extractBtn');
+  const spreadBtn = document.getElementById('spreadBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusText = document.getElementById('statusText');
+
+  const layoutModeEl = document.getElementById('layoutMode');
+  const readingOrderEl = document.getElementById('readingOrder');
+  const vPctRange = document.getElementById('vPctRange');
+  const hPctRange = document.getElementById('hPctRange');
+
+  const orderPresets = {
+    '2v': [
+      { id: 'rtl', label: 'Urdu / Arabic (Right = Pg 1, Left = Pg 2)', seq: ['TR', 'TL'] },
+      { id: 'ltr', label: 'English / LTR (Left = Pg 1, Right = Pg 2)', seq: ['TL', 'TR'] }
+    ],
+    '2h': [
+      { id: 'tb', label: 'Top = Pg 1, Bottom = Pg 2', seq: ['TL', 'BL'] },
+      { id: 'bt', label: 'Bottom = Pg 1, Top = Pg 2', seq: ['BL', 'TL'] }
+    ],
+    '4grid': [
+      { id: 'rtl_z', label: 'Urdu Row-wise: Top-Right(1) ➔ Top-Left(2) ➔ Bot-Right(3) ➔ Bot-Left(4)', seq: ['TR', 'TL', 'BR', 'BL'] },
+      { id: 'ltr_z', label: 'English Row-wise: Top-Left(1) ➔ Top-Right(2) ➔ Bot-Left(3) ➔ Bot-Right(4)', seq: ['TL', 'TR', 'BL', 'BR'] },
+      { id: 'rtl_col', label: 'Urdu Column-wise: Top-Right(1) ➔ Bot-Right(2) ➔ Top-Left(3) ➔ Bot-Left(4)', seq: ['TR', 'BR', 'TL', 'BL'] },
+      { id: 'ltr_col', label: 'English Column-wise: Top-Left(1) ➔ Bot-Left(2) ➔ Top-Right(3) ➔ Bot-Right(4)', seq: ['TL', 'BL', 'TR', 'BR'] }
+    ]
+  };
+
+  function populateOrderOptions() {
+    const mode = layoutModeEl.value;
+    readingOrderEl.innerHTML = '';
+    orderPresets[mode].forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt.id;
+      o.textContent = opt.label;
+      readingOrderEl.appendChild(o);
+    });
+
+    document.getElementById('vSliderWrap').style.display = (mode === '2v' || mode === '4grid') ? 'block' : 'none';
+    document.getElementById('hSliderWrap').style.display = (mode === '2h' || mode === '4grid') ? 'block' : 'none';
+    updateSpreadPreview();
+  }
+
+  layoutModeEl.addEventListener('change', populateOrderOptions);
+  readingOrderEl.addEventListener('change', updateSpreadPreview);
+  vPctRange.addEventListener('input', () => {
+    document.getElementById('vPctVal').innerText = vPctRange.value;
+    updateSpreadPreview();
+  });
+  hPctRange.addEventListener('input', () => {
+    document.getElementById('hPctVal').innerText = hPctRange.value;
+    updateSpreadPreview();
+  });
+
+  populateOrderOptions();
+
+  function switchMode(m) {
+    if (m === 'extract') {
+      tabExtract.classList.add('active');
+      tabSpread.classList.remove('active');
+      panelExtract.style.display = 'block';
+      panelSpread.style.display = 'none';
+    } else {
+      tabSpread.classList.add('active');
+      tabExtract.classList.remove('active');
+      panelSpread.style.display = 'block';
+      panelExtract.style.display = 'none';
+      if (pdfDocJS) updateSpreadPreview();
+    }
+    downloadBtn.style.display = 'none';
+  }
+
+  tabExtract.addEventListener('click', () => switchMode('extract'));
+  tabSpread.addEventListener('click', () => switchMode('spread'));
+
+  document.getElementById('prevPrevBtn').addEventListener('click', () => {
+    if (previewPage > 1) { previewPage--; updateSpreadPreview(); }
+  });
+  document.getElementById('nextPrevBtn').addEventListener('click', () => {
+    if (previewPage < totalPages) { previewPage++; updateSpreadPreview(); }
+  });
+
+  async function sanitizeFullBoxes(rawBytes) {
+    const doc = await PDFLib.PDFDocument.load(rawBytes, { ignoreEncryption: true });
+    doc.getPages().forEach(p => {
+      const mb = p.getMediaBox();
+      p.setCropBox(mb.x, mb.y, mb.width, mb.height);
+    });
+    return await doc.save();
+  }
+
+  pdfInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const baseName = file.name.replace(/\.pdf$/i, '');
+    document.getElementById('extractFileName').value = `${baseName}_Split.pdf`;
+    document.getElementById('spreadFileName').value = `${baseName}_1by1.pdf`;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Loading...';
+
+    try {
+      const raw = new Uint8Array(await file.arrayBuffer());
+      normalizedPdfBytes = await sanitizeFullBoxes(raw);
+      pdfDocJS = await pdfjsLib.getDocument({ data: normalizedPdfBytes.slice() }).promise;
+      totalPages = pdfDocJS.numPages;
+      previewPage = 1;
+
+      document.getElementById('fileInfo').innerText = file.name;
+      document.getElementById('pageTotalLabel').innerText = `Pages: ${totalPages}`;
+      extractBtn.disabled = false;
+      spreadBtn.disabled = false;
+      statusText.innerText = 'Ready';
+
+      const p1 = await pdfDocJS.getPage(1);
+      const vp1 = p1.getViewport({ scale: 1.0 });
+      if (vp1.width > vp1.height) {
+        switchMode('spread');
+      } else if (panelSpread.style.display !== 'none') {
+        updateSpreadPreview();
+      }
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    }
+  });
+
+  function getActiveSequence() {
+    const mode = layoutModeEl.value;
+    const orderId = readingOrderEl.value;
+    const found = orderPresets[mode].find(x => x.id === orderId) || orderPresets[mode][0];
+    return found.seq;
+  }
+
+  async function updateSpreadPreview() {
+    const mode = layoutModeEl.value;
+    const vPct = parseFloat(vPctRange.value) || 50;
+    const hPct = parseFloat(hPctRange.value) || 50;
+
+    const cutLineV = document.getElementById('cutLineV');
+    const cutLineH = document.getElementById('cutLineH');
+    const badgeLayer = document.getElementById('badgeLayer');
+
+    cutLineV.style.display = (mode === '2v' || mode === '4grid') ? 'block' : 'none';
+    cutLineV.style.left = vPct + '%';
+
+    cutLineH.style.display = (mode === '2h' || mode === '4grid') ? 'block' : 'none';
+    cutLineH.style.top = hPct + '%';
+
+    // Draw Page 1, 2, 3, 4 badges in exact centers of each cut region
+    badgeLayer.innerHTML = '';
+    const seq = getActiveSequence();
+
+    const centers = {
+      '2v': {
+        TL: { x: vPct / 2, y: 50 },
+        TR: { x: vPct + (100 - vPct) / 2, y: 50 }
+      },
+      '2h': {
+        TL: { x: 50, y: hPct / 2 },
+        BL: { x: 50, y: hPct + (100 - hPct) / 2 }
+      },
+      '4grid': {
+        TL: { x: vPct / 2, y: hPct / 2 },
+        TR: { x: vPct + (100 - vPct) / 2, y: hPct / 2 },
+        BL: { x: vPct / 2, y: hPct + (100 - hPct) / 2 },
+        BR: { x: vPct + (100 - vPct) / 2, y: hPct + (100 - hPct) / 2 }
+      }
+    };
+
+    seq.forEach((zone, idx) => {
+      const pos = centers[mode][zone];
+      if (!pos) return;
+      const b = document.createElement('div');
+      b.className = 'quad-badge';
+      b.style.left = pos.x + '%';
+      b.style.top = pos.y + '%';
+      b.innerText = `Page ${idx + 1}`;
+      badgeLayer.appendChild(b);
+    });
+
+    if (!pdfDocJS) return;
+    const box = document.getElementById('spreadPreviewBox');
+    box.style.display = 'flex';
+    document.getElementById('prevPgNum').innerText = previewPage;
+
+    const canvas = document.getElementById('spreadCanvas');
+    const ctx = canvas.getContext('2d');
+    const page = await pdfDocJS.getPage(previewPage);
+    const viewport = page.getViewport({ scale: 1.2 });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+  }
+
+  function parsePageList(rangeStr, maxP, defaultAll) {
+    if (!rangeStr || !rangeStr.trim()) {
+      return defaultAll ? Array.from({ length: maxP }, (_, i) => i) : [];
+    }
+    const indices = [];
+    rangeStr.split(',').forEach(part => {
+      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        const step = a <= b ? 1 : -1;
+        for (let p = a; step > 0 ? p <= b : p >= b; p += step) {
+          if (p >= 1 && p <= maxP) indices.push(p - 1);
+        }
+      } else {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= maxP) indices.push(n - 1);
+      }
+    });
+    return indices;
+  }
+
+  // OPTION 1: Extract specific pages
+  extractBtn.addEventListener('click', async () => {
+    if (!normalizedPdfBytes) return;
+    const indices = parsePageList(document.getElementById('extractRange').value, totalPages, false);
+    if (!indices.length) {
+      statusText.innerText = 'Enter page numbers (e.g. 1-5, 8)';
+      return;
+    }
+
+    extractBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Splitting...';
+
+    try {
+      const { PDFDocument } = PDFLib;
+      const srcDoc = await PDFDocument.load(normalizedPdfBytes, { ignoreEncryption: true });
+      const outDoc = await PDFDocument.create();
+      const copied = await outDoc.copyPages(srcDoc, indices);
+      copied.forEach(p => outDoc.addPage(p));
+
+      const finalBytes = await outDoc.save({ useObjectStreams: true });
+      setDownload(finalBytes, document.getElementById('extractFileName').value, `${outDoc.getPageCount()} Pages`);
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      extractBtn.disabled = false;
+    }
+  });
+
+  // OPTION 2: Cut 2-in-1 or 4-in-1 Sheet into Standalone 1-by-1 Pages
+  spreadBtn.addEventListener('click', async () => {
+    if (!pdfDocJS) return;
+    const indices = parsePageList(document.getElementById('spreadRange').value, totalPages, true);
+    if (!indices.length) return;
+
+    const mode = layoutModeEl.value;
+    const seq = getActiveSequence();
+    const vRatio = (parseFloat(vPctRange.value) || 50) / 100;
+    const hRatio = (parseFloat(hPctRange.value) || 50) / 100;
+
+    spreadBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Cutting & Merging...';
+
+    try {
+      const { PDFDocument } = PDFLib;
+      const outDoc = await PDFDocument.create();
+
+      const fullCanvas = document.createElement('canvas');
+      const fullCtx = fullCanvas.getContext('2d');
+      const partCanvas = document.createElement('canvas');
+      const partCtx = partCanvas.getContext('2d');
+
+      for (let i = 0; i < indices.length; i++) {
+        const pNum = indices[i] + 1;
+        statusText.innerText = `Cutting Sheet ${pNum} (${i + 1} / ${indices.length})...`;
+
+        const page = await pdfDocJS.getPage(pNum);
+        const origVp = page.getViewport({ scale: 1.0 });
+        const renderVp = page.getViewport({ scale: 2.2 });
+
+        fullCanvas.width = renderVp.width;
+        fullCanvas.height = renderVp.height;
+        fullCtx.fillStyle = '#ffffff';
+        fullCtx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
+        await page.render({ canvasContext: fullCtx, viewport: renderVp }).promise;
+
+        const W = fullCanvas.width;
+        const H = fullCanvas.height;
+        const ptW = origVp.width;
+        const ptH = origVp.height;
+
+        const cutX = Math.round(W * vRatio);
+        const cutY = Math.round(H * hRatio);
+        const ptCutX = ptW * vRatio;
+        const ptCutY = ptH * hRatio;
+
+        // Define pixel & PDF-point rectangles for each possible zone
+        let zones = {};
+        if (mode === '2v') {
+          zones = {
+            TL: { sx: 0,    sy: 0, sw: cutX,     sh: H, pw: ptCutX,       ph: ptH },
+            TR: { sx: cutX, sy: 0, sw: W - cutX, sh: H, pw: ptW - ptCutX, ph: ptH }
+          };
+        } else if (mode === '2h') {
+          zones = {
+            TL: { sx: 0, sy: 0,    sw: W, sh: cutY,     pw: ptW, ph: ptCutY       },
+            BL: { sx: 0, sy: cutY, sw: W, sh: H - cutY, pw: ptW, ph: ptH - ptCutY }
+          };
+        } else if (mode === '4grid') {
+          zones = {
+            TL: { sx: 0,    sy: 0,    sw: cutX,     sh: cutY,     pw: ptCutX,       ph: ptCutY       },
+            TR: { sx: cutX, sy: 0,    sw: W - cutX, sh: cutY,     pw: ptW - ptCutX, ph: ptCutY       },
+            BL: { sx: 0,    sy: cutY, sw: cutX,     sh: H - cutY, pw: ptCutX,       ph: ptH - ptCutY },
+            BR: { sx: cutX, sy: cutY, sw: W - cutX, sh: H - cutY, pw: ptW - ptCutX, ph: ptH - ptCutY }
+          };
+        }
+
+        for (const zKey of seq) {
+          const z = zones[zKey];
+          if (!z || z.sw < 10 || z.sh < 10) continue;
+
+          partCanvas.width = z.sw;
+          partCanvas.height = z.sh;
+          partCtx.fillStyle = '#ffffff';
+          partCtx.fillRect(0, 0, z.sw, z.sh);
+          partCtx.drawImage(fullCanvas, z.sx, z.sy, z.sw, z.sh, 0, 0, z.sw, z.sh);
+
+          const jpgUrl = partCanvas.toDataURL('image/jpeg', 0.92);
+          const jpgBytes = await fetch(jpgUrl).then(r => r.arrayBuffer());
+          const jpgImg = await outDoc.embedJpg(jpgBytes);
+
+          const newPage = outDoc.addPage([z.pw, z.ph]);
+          newPage.drawImage(jpgImg, { x: 0, y: 0, width: z.pw, height: z.ph });
+        }
+      }
+
+      const finalBytes = await outDoc.save({ useObjectStreams: true });
+      setDownload(finalBytes, document.getElementById('spreadFileName').value, `${outDoc.getPageCount()} Single Pages`);
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      spreadBtn.disabled = false;
+    }
+  });
+
+  function setDownload(bytes, rawName, infoStr) {
+    if (outputBlobUrl) URL.revokeObjectURL(outputBlobUrl);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    outputBlobUrl = URL.createObjectURL(blob);
+
+    let fname = (rawName || 'Output.pdf').trim();
+    if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+    outputDownloadName = fname;
+
+    statusText.innerText = 'Completed';
+    document.getElementById('outInfoText').innerText = infoStr;
+    downloadBtn.style.display = 'block';
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    if (!outputBlobUrl) return;
+    const a = document.createElement('a');
+    a.href = outputBlobUrl;
+    a.download = outputDownloadName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+</script>
+</body>
+</html>

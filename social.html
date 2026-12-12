@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF Social & Web Link Studio</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; display: flex; flex-direction: column; min-height: 100vh; }
+
+    header {
+      background: #0f1217; padding: 10px 12px; border-bottom: 1px solid #2a313d;
+      display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 50;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    h1 { margin: 0; font-size: 16px; color: #4fc3f7; }
+
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    input[type="file"] {
+      background: #1e242e; color: #fff; border: 1px solid #4fc3f7; padding: 4px 6px;
+      border-radius: 6px; font-size: 12px; max-width: 205px;
+    }
+    button {
+      background: #262d38; color: #fff; border: 1px solid #3c4657; padding: 7px 10px;
+      border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { background: #343e4e; }
+    button.primary { background: #0288d1; border-color: #039be5; }
+    button.success { background: #2e7d32; border-color: #43a047; }
+    button.active-mode { background: #ef6c00; border-color: #ff9800; }
+    button.danger { background: #c62828; border-color: #e53935; }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    input[type="number"], input[type="text"], select {
+      background: #14171d; border: 1px solid #3c4657; color: #fff; padding: 7px;
+      border-radius: 6px; font-size: 13px;
+    }
+
+    .status-bar {
+      background: #1b2029; padding: 6px 12px; font-size: 12px; color: #9aa5b1;
+      border-bottom: 1px solid #2a313d; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .workspace { display: flex; flex-direction: column; gap: 12px; padding: 12px; flex: 1; }
+    .viewer {
+      display: flex; justify-content: center; align-items: flex-start;
+      background: #1e232c; padding: 10px; border-radius: 8px; overflow: auto;
+    }
+    .canvas-box {
+      position: relative; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+      user-select: none; -webkit-user-select: none; cursor: crosshair;
+    }
+    .canvas-box.lock-touch { touch-action: none; }
+    canvas { display: block; max-width: 100%; height: auto; }
+
+    .drag-box {
+      position: absolute; border: 2px dashed #ff9800; background: rgba(255, 152, 0, 0.25);
+      pointer-events: none; z-index: 20;
+    }
+    .saved-box {
+      position: absolute; border: 2px solid #00e676; background: rgba(0, 230, 118, 0.22);
+      display: flex; align-items: center; justify-content: center; padding: 2px 4px;
+      font-size: 10px; font-weight: bold; color: #00251a; text-shadow: 0 0 3px #fff;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis; z-index: 10;
+    }
+
+    .links-panel {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+      max-width: 680px; width: 100%; margin: auto;
+    }
+    .links-panel h3 { margin: 0 0 8px 0; font-size: 14px; color: #4fc3f7; }
+    .link-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+    .link-row {
+      background: #14171d; padding: 8px 10px; border-radius: 6px; border-left: 3px solid #00e676;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+    }
+    .link-info { flex: 1; min-width: 0; }
+    .link-type { font-weight: bold; color: #4fc3f7; }
+    .link-url { color: #cbd2d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+    /* Modal */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+      justify-content: center; align-items: center; z-index: 100; padding: 14px;
+    }
+    .modal-box {
+      background: #1e232d; border: 1px solid #4fc3f7; border-radius: 12px;
+      padding: 16px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-box h3 { margin: 0; font-size: 16px; color: #4fc3f7; }
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field input, .field select { width: 100%; padding: 9px; font-size: 14px; }
+    .preview-uri {
+      background: #14171d; padding: 7px 9px; border-radius: 6px; font-size: 11px;
+      color: #00e676; word-break: break-all; border: 1px solid #2e3646;
+    }
+    .modal-btns { display: flex; gap: 8px; margin-top: 4px; }
+    .modal-btns button { flex: 1; padding: 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="top-bar">
+    <h1>🔗 PDF Social & Web Link Studio</h1>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
+  </div>
+  <div class="toolbar">
+    <button type="button" id="prevBtn" disabled>◀</button>
+    <input type="number" id="pgInput" min="1" style="width:52px; text-align:center;" disabled />
+    <span id="pgTotal" style="font-size:12px;">/ 0</span>
+    <button type="button" id="nextBtn" disabled>▶</button>
+    <button type="button" id="modeBtn" class="active-mode" disabled>✏️ Draw: ON</button>
+    <button type="button" id="saveBtn" class="success" disabled>💾 Save PDF (<span id="countBadge">0</span>)</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <span id="statusText">Ready</span>
+  <span id="fileNameLabel"></span>
+</div>
+
+<div class="workspace">
+  <div class="viewer">
+    <div class="canvas-box lock-touch" id="canvasBox" style="display:none;">
+      <canvas id="pdfCanvas"></canvas>
+      <div id="savedOverlay"></div>
+      <div id="dragBox" class="drag-box" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="links-panel" id="linksPanel" style="display:none;">
+    <h3>Added Links (<span id="panelCount">0</span>)</h3>
+    <div class="link-list" id="linkList"></div>
+  </div>
+</div>
+
+<!-- Link Input Modal -->
+<div class="modal" id="linkModal">
+  <div class="modal-box">
+    <h3>Add Link / Social ID</h3>
+
+    <div class="field">
+      <label>Link Platform / Type:</label>
+      <select id="platformSelect">
+        <option value="web">🌐 Website / Custom URL</option>
+        <option value="whatsapp">💬 WhatsApp (Number)</option>
+        <option value="instagram">📸 Instagram (Username / ID)</option>
+        <option value="facebook">📘 Facebook (Username / Link)</option>
+        <option value="twitter">🐦 X / Twitter (Username / ID)</option>
+        <option value="youtube">▶️ YouTube (@Handle / Link)</option>
+        <option value="telegram">✈️ Telegram (Username)</option>
+        <option value="email">✉️ Email Address</option>
+        <option value="phone">📞 Phone Call (Number)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label id="inputLabel">Website URL:</label>
+      <input type="text" id="targetInput" placeholder="https://example.com" />
+    </div>
+
+    <div class="field">
+      <label>Visible Border in Final PDF:</label>
+      <select id="borderStyle">
+        <option value="none" selected>Invisible (Clean Look)</option>
+        <option value="box">Thin Blue Box</option>
+      </select>
+    </div>
+
+    <div class="preview-uri" id="uriPreview">https://</div>
+
+    <div class="modal-btns">
+      <button type="button" id="cancelModalBtn">Cancel</button>
+      <button type="button" id="addLinkBtn" class="primary">Add Link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  }
+
+  let pdfBytes = null, pdfDocJS = null, totalPages = 0, currPage = 1;
+  let drawMode = true, links = [], pendingRect = null, origFileName = "Linked_Document.pdf";
+
+  const pdfInput = document.getElementById('pdfInput');
+  const canvasBox = document.getElementById('canvasBox');
+  const canvas = document.getElementById('pdfCanvas');
+  const ctx = canvas.getContext('2d');
+  const savedOverlay = document.getElementById('savedOverlay');
+  const dragBox = document.getElementById('dragBox');
+  const pgInput = document.getElementById('pgInput');
+  const modeBtn = document.getElementById('modeBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const statusText = document.getElementById('statusText');
+
+  const platformSelect = document.getElementById('platformSelect');
+  const targetInput = document.getElementById('targetInput');
+  const inputLabel = document.getElementById('inputLabel');
+  const uriPreview = document.getElementById('uriPreview');
+
+  const platformMeta = {
+    web:       { label: 'Website URL:', placeholder: 'example.com' },
+    whatsapp:  { label: 'WhatsApp Number (with Country Code):', placeholder: '919723930541' },
+    instagram: { label: 'Instagram ID / Username:', placeholder: 'username' },
+    facebook:  { label: 'Facebook ID / Page Link:', placeholder: 'username' },
+    twitter:   { label: 'X (Twitter) Username:', placeholder: 'username' },
+    youtube:   { label: 'YouTube Handle / Link:', placeholder: '@channel' },
+    telegram:  { label: 'Telegram Username:', placeholder: 'username' },
+    email:     { label: 'Email Address:', placeholder: 'name@gmail.com' },
+    phone:     { label: 'Phone Number:', placeholder: '+919723930541' }
+  };
+
+  function buildFullUri(type, raw) {
+    let val = (raw || '').trim();
+    if (!val) return '';
+    if (/^(https?:\/\/|mailto:|tel:)/i.test(val)) return val;
+
+    if (type === 'web') return 'https://' + val;
+    if (type === 'whatsapp') {
+      const digits = val.replace(/[^\d]/g, '');
+      return digits ? `https://wa.me/${digits}` : '';
+    }
+    if (type === 'instagram') {
+      const u = val.replace(/^@/, '').replace(/^instagram\.com\//i, '');
+      return `https://instagram.com/${u}`;
+    }
+    if (type === 'facebook') {
+      const u = val.replace(/^@/, '').replace(/^facebook\.com\//i, '');
+      return `https://facebook.com/${u}`;
+    }
+    if (type === 'twitter') {
+      const u = val.replace(/^@/, '').replace(/^(twitter|x)\.com\//i, '');
+      return `https://x.com/${u}`;
+    }
+    if (type === 'youtube') {
+      const u = val.replace(/^youtube\.com\//i, '');
+      return `https://youtube.com/${u}`;
+    }
+    if (type === 'telegram') {
+      const u = val.replace(/^@/, '').replace(/^t\.me\//i, '');
+      return `https://t.me/${u}`;
+    }
+    if (type === 'email') return `mailto:${val}`;
+    if (type === 'phone') return `tel:${val.replace(/[^\d+]/g, '')}`;
+    return 'https://' + val;
+  }
+
+  function updateModalPreview() {
+    const type = platformSelect.value;
+    inputLabel.innerText = platformMeta[type].label;
+    targetInput.placeholder = platformMeta[type].placeholder;
+    const uri = buildFullUri(type, targetInput.value);
+    uriPreview.innerText = uri || '—';
+  }
+
+  platformSelect.addEventListener('change', updateModalPreview);
+  targetInput.addEventListener('input', updateModalPreview);
+
+  pdfInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origFileName = file.name.replace(/\.pdf$/i, '') + '_Linked.pdf';
+    statusText.innerText = 'Loading...';
+
+    try {
+      pdfBytes = new Uint8Array(await file.arrayBuffer());
+      pdfDocJS = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      totalPages = pdfDocJS.numPages;
+      currPage = 1;
+      links = [];
+      updateLists();
+
+      canvasBox.style.display = 'block';
+      document.getElementById('linksPanel').style.display = 'block';
+      ['prevBtn', 'nextBtn', 'pgInput', 'modeBtn', 'saveBtn'].forEach(id => document.getElementById(id).disabled = false);
+
+      document.getElementById('fileNameLabel').innerText = file.name;
+      statusText.innerText = 'Ready';
+      renderPage(currPage);
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    }
+  });
+
+  async function renderPage(num) {
+    const page = await pdfDocJS.getPage(num);
+    const viewport = page.getViewport({ scale: 1.5 });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    pgInput.value = currPage;
+    document.getElementById('pgTotal').innerText = `/ ${totalPages}`;
+    renderOverlays();
+  }
+
+  function renderOverlays() {
+    savedOverlay.innerHTML = '';
+    const dispW = canvas.clientWidth || canvas.width;
+    const dispH = canvas.clientHeight || canvas.height;
+
+    links.filter(l => l.page === currPage).forEach(l => {
+      const div = document.createElement('div');
+      div.className = 'saved-box';
+      div.style.left = (l.rect.x * dispW) + 'px';
+      div.style.top = (l.rect.y * dispH) + 'px';
+      div.style.width = (l.rect.w * dispW) + 'px';
+      div.style.height = (l.rect.h * dispH) + 'px';
+      div.innerText = l.label;
+      savedOverlay.appendChild(div);
+    });
+  }
+
+  window.addEventListener('resize', () => { if (pdfDocJS) renderOverlays(); });
+
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    if (currPage > 1) { currPage--; renderPage(currPage); }
+  });
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    if (currPage < totalPages) { currPage++; renderPage(currPage); }
+  });
+  pgInput.addEventListener('change', () => {
+    const p = parseInt(pgInput.value, 10);
+    if (p >= 1 && p <= totalPages) { currPage = p; renderPage(currPage); }
+  });
+
+  modeBtn.addEventListener('click', () => {
+    drawMode = !drawMode;
+    modeBtn.innerText = drawMode ? '✏️ Draw: ON' : '✋ Scroll';
+    modeBtn.className = drawMode ? 'active-mode' : '';
+    canvasBox.classList.toggle('lock-touch', drawMode);
+  });
+
+  // Area Selection (Mouse + Touch)
+  let isDrawing = false, startX = 0, startY = 0;
+
+  function getCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: Math.max(0, Math.min(cx - rect.left, rect.width)),
+      y: Math.max(0, Math.min(cy - rect.top, rect.height)),
+      w: rect.width,
+      h: rect.height
+    };
+  }
+
+  function startDraw(e) {
+    if (!drawMode || !pdfDocJS) return;
+    if (e.cancelable) e.preventDefault();
+    const p = getCoords(e);
+    startX = p.x;
+    startY = p.y;
+    isDrawing = true;
+    dragBox.style.left = startX + 'px';
+    dragBox.style.top = startY + 'px';
+    dragBox.style.width = '0px';
+    dragBox.style.height = '0px';
+    dragBox.style.display = 'block';
+  }
+
+  function moveDraw(e) {
+    if (!isDrawing) return;
+    if (e.cancelable) e.preventDefault();
+    const p = getCoords(e);
+    dragBox.style.left = Math.min(startX, p.x) + 'px';
+    dragBox.style.top = Math.min(startY, p.y) + 'px';
+    dragBox.style.width = Math.abs(p.x - startX) + 'px';
+    dragBox.style.height = Math.abs(p.y - startY) + 'px';
+  }
+
+  function endDraw() {
+    if (!isDrawing) return;
+    isDrawing = false;
+    const rect = canvas.getBoundingClientRect();
+    const x = parseFloat(dragBox.style.left);
+    const y = parseFloat(dragBox.style.top);
+    const w = parseFloat(dragBox.style.width);
+    const h = parseFloat(dragBox.style.height);
+    dragBox.style.display = 'none';
+
+    if (w < 10 || h < 8) return;
+
+    pendingRect = {
+      x: x / rect.width,
+      y: y / rect.height,
+      w: w / rect.width,
+      h: h / rect.height
+    };
+
+    targetInput.value = '';
+    updateModalPreview();
+    document.getElementById('linkModal').style.display = 'flex';
+    setTimeout(() => targetInput.focus(), 80);
+  }
+
+  canvasBox.addEventListener('touchstart', startDraw, { passive: false });
+  canvasBox.addEventListener('touchmove', moveDraw, { passive: false });
+  canvasBox.addEventListener('touchend', endDraw);
+  canvasBox.addEventListener('mousedown', startDraw);
+  window.addEventListener('mousemove', moveDraw);
+  window.addEventListener('mouseup', endDraw);
+
+  document.getElementById('cancelModalBtn').addEventListener('click', () => {
+    document.getElementById('linkModal').style.display = 'none';
+  });
+
+  document.getElementById('addLinkBtn').addEventListener('click', () => {
+    const type = platformSelect.value;
+    const uri = buildFullUri(type, targetInput.value);
+    if (!uri) return;
+
+    const tagNames = {
+      web: 'Web', whatsapp: 'WhatsApp', instagram: 'Instagram',
+      facebook: 'Facebook', twitter: 'X/Twitter', youtube: 'YouTube',
+      telegram: 'Telegram', email: 'Email', phone: 'Phone'
+    };
+
+    links.push({
+      id: Date.now() + Math.random(),
+      page: currPage,
+      type: tagNames[type] || 'Link',
+      label: `${tagNames[type]}: ${targetInput.value.trim()}`,
+      uri: uri,
+      border: document.getElementById('borderStyle').value,
+      rect: pendingRect
+    });
+
+    document.getElementById('linkModal').style.display = 'none';
+    renderOverlays();
+    updateLists();
+  });
+
+  targetInput.addEventListener('keypress', e => {
+    if (e.key === 'Enter') document.getElementById('addLinkBtn').click();
+  });
+
+  function updateLists() {
+    document.getElementById('countBadge').innerText = links.length;
+    document.getElementById('panelCount').innerText = links.length;
+
+    const listEl = document.getElementById('linkList');
+    listEl.innerHTML = '';
+    links.forEach(l => {
+      const row = document.createElement('div');
+      row.className = 'link-row';
+      row.innerHTML = `
+        <div class="link-info">
+          <div class="link-type">[Page ${l.page}] ${l.type}</div>
+          <div class="link-url">${l.uri}</div>
+        </div>
+        <button type="button" class="danger" style="padding:4px 8px;" onclick="deleteLink(${l.id})">✖</button>
+      `;
+      listEl.appendChild(row);
+    });
+  }
+
+  window.deleteLink = (id) => {
+    links = links.filter(l => l.id !== id);
+    renderOverlays();
+    updateLists();
+  };
+
+  saveBtn.addEventListener('click', async () => {
+    if (!links.length) return;
+    saveBtn.disabled = true;
+    statusText.innerText = 'Saving...';
+
+    try {
+      const { PDFDocument, PDFName, PDFString } = PDFLib;
+      const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+      const pages = pdfDoc.getPages();
+
+      links.forEach(l => {
+        const page = pages[l.page - 1];
+        const { width, height } = page.getSize();
+
+        const x1 = l.rect.x * width;
+        const w = l.rect.w * width;
+        const h = l.rect.h * height;
+        const y2 = height - (l.rect.y * height);
+        const y1 = y2 - h;
+
+        const borderArr = l.border === 'box' ? [0, 0, 1] : [0, 0, 0];
+
+        const linkAnnot = pdfDoc.context.obj({
+          Type: 'Annot',
+          Subtype: 'Link',
+          Rect: [x1, y1, x1 + w, y2],
+          Border: borderArr,
+          C: [0, 0.5, 1],
+          A: {
+            Type: 'Action',
+            S: 'URI',
+            URI: PDFString.of(l.uri)
+          }
+        });
+
+        const annotRef = pdfDoc.context.register(linkAnnot);
+        let annots = page.node.lookup(PDFName.of('Annots'));
+        if (!annots) {
+          annots = pdfDoc.context.obj([]);
+          page.node.set(PDFName.of('Annots'), annots);
+        }
+        annots.push(annotRef);
+      });
+
+      const finalBytes = await pdfDoc.save({ useObjectStreams: true });
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = origFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      statusText.innerText = 'Saved';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

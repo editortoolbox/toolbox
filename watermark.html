@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>💧 PDF & Image Watermark Studio (Exact Center & Size-Safe)</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 12px; }
+    .container { max-width: 820px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 14px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 18px; color: #4fc3f7; }
+    p.sub { margin: 0; font-size: 12px; color: #9aa5b1; }
+
+    input[type="file"] {
+      width: 100%; background: #14171d; border: 1px dashed #4fc3f7; padding: 9px;
+      border-radius: 8px; color: #fff; font-size: 13px; margin-top: 8px;
+    }
+
+    .tabs { display: flex; gap: 8px; margin-top: 10px; }
+    .tab-btn {
+      flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #3c4657;
+      background: #14171d; color: #cbd2d9; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn.active { background: #0288d1; border-color: #039be5; color: #fff; }
+    .tab-btn.active.rem { background: #d84315; border-color: #ff5722; color: #fff; }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    @media (max-width: 550px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 3px; }
+    .field input, .field select {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 7px; border-radius: 6px; font-size: 13px;
+    }
+
+    button.action-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; background: #2e7d32; color: #fff;
+    }
+    button.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .preview-wrap {
+      display: flex; flex-direction: column; align-items: center; background: #14171d;
+      padding: 10px; border-radius: 8px; border: 1px solid #2e3646; margin-top: 10px;
+    }
+    .canvas-box {
+      position: relative; background: #fff; box-shadow: 0 5px 18px rgba(0,0,0,0.6);
+      touch-action: none; user-select: none;
+    }
+    canvas { display: block; max-width: 100%; height: auto; }
+    .erase-rect {
+      position: absolute; border: 2px dashed #ff1744; background: rgba(255, 23, 68, 0.25);
+      pointer-events: none;
+    }
+    .nav-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+    .nav-bar button {
+      background: #262d38; color: #fff; border: 1px solid #3c4657; padding: 5px 10px;
+      border-radius: 5px; cursor: pointer;
+    }
+    .status { font-size: 12px; color: #ffd54f; margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>💧 PDF & Image Watermark Studio (Add / Remove)</h1>
+    <p class="sub">Exact Center alignment + Size-Safe PDF processing (20 MB file ka size nahi badhega).</p>
+    <input type="file" id="mainFile" accept="application/pdf,image/*" />
+    <div id="fileInfo" class="status"></div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabAdd" onclick="switchMode('add')">➕ Add Watermark</button>
+      <button type="button" class="tab-btn" id="tabRemove" onclick="switchMode('remove')">🧹 Remove Watermark</button>
+    </div>
+  </div>
+
+  <!-- ADD WATERMARK PANEL -->
+  <div class="card" id="panelAdd">
+    <strong style="font-size:14px; color:#4fc3f7;">Watermark Settings</strong>
+    <div class="grid">
+      <div class="field">
+        <label>Watermark Type:</label>
+        <select id="wmType" onchange="toggleWmType()">
+          <option value="text" selected>Text Watermark</option>
+          <option value="image">Logo / Stamp Image</option>
+        </select>
+      </div>
+      <div class="field" id="textField">
+        <label>Watermark Text (Roman/English):</label>
+        <input type="text" id="wmText" value="AtoZ Digital Studio" oninput="renderPreview()" />
+      </div>
+      <div class="field" id="logoField" style="display:none;">
+        <label>Logo Image (PNG/JPG):</label>
+        <input type="file" id="wmLogoInput" accept="image/*" style="margin:0; padding:4px;" />
+      </div>
+      <div class="field">
+        <label>Position:</label>
+        <select id="wmPos" onchange="renderPreview()">
+          <option value="center_straight" selected>Center (Straight 0° — Logo Best)</option>
+          <option value="center">Center (Diagonal 36°)</option>
+          <option value="tile">Full Page Repeat (Grid)</option>
+          <option value="bottom">Bottom Footer</option>
+          <option value="top">Top Header</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Opacity (Halka/Gahra %):</label>
+        <input type="number" id="wmOpacity" value="22" min="5" max="100" oninput="renderPreview()" />
+      </div>
+      <div class="field">
+        <label>Size:</label>
+        <input type="number" id="wmSize" value="75" min="10" max="200" oninput="renderPreview()" />
+      </div>
+      <div class="field">
+        <label>Color:</label>
+        <input type="color" id="wmColor" value="#888888" style="height:33px; padding:2px;" oninput="renderPreview()" />
+      </div>
+    </div>
+    <div class="field" style="margin-top:8px;">
+      <label>Pages Range (Khali chhodein = Sabhi pages par, ya likhein: 1, 3-8):</label>
+      <input type="text" id="addPagesRange" placeholder="All Pages" />
+    </div>
+  </div>
+
+  <!-- REMOVE WATERMARK PANEL -->
+  <div class="card" id="panelRemove" style="display:none;">
+    <strong style="font-size:14px; color:#ff8a65;">Watermark Remove Options</strong>
+    <div class="grid" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="field">
+        <label>Removal Method:</label>
+        <select id="remMethod" onchange="renderPreview()">
+          <option value="auto" selected>Auto Light-Watermark Cleaner</option>
+          <option value="box">Area Eraser (Box khinch kar)</option>
+          <option value="both">Dono Ek Saath (Auto + Box)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Clean Sensitivity (120 - 250):</label>
+        <input type="number" id="cleanThresh" value="195" min="120" max="250" onchange="renderPreview()" />
+      </div>
+      <div class="field">
+        <label>Export Resolution (MB Control):</label>
+        <select id="remScale">
+          <option value="1.0">Normal (1.0x — Chhota MB)</option>
+          <option value="1.35" selected>Balanced (1.35x — Recommended)</option>
+          <option value="1.75">High (1.75x — Bada MB)</option>
+        </select>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:6px;">
+      * <b>Auto Cleaner:</b> Halke grey/colored watermark ko safed karta hai.<br>
+      * <b>Area Eraser:</b> Preview par mouse/touch se box khinch kar us hisse ko safed karein.
+    </p>
+    <button type="button" id="clearBoxesBtn" style="background:#37474f; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; margin-top:8px; cursor:pointer;" onclick="eraseBoxes=[]; renderPreview();">Clear Drawn Boxes</button>
+  </div>
+
+  <!-- LIVE PREVIEW & EXPORT -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="font-size:14px; color:#4fc3f7;">Live Preview</strong>
+      <div class="nav-bar" id="pdfNav" style="display:none; margin:0;">
+        <button type="button" onclick="changePage(-1)">◀</button>
+        <span id="pgLabel">1 / 1</span>
+        <button type="button" onclick="changePage(1)">▶</button>
+      </div>
+    </div>
+
+    <div class="preview-wrap">
+      <div class="canvas-box" id="canvasBox">
+        <canvas id="previewCanvas"></canvas>
+        <div id="boxOverlay"></div>
+        <div id="activeDragBox" class="erase-rect" style="display:none;"></div>
+      </div>
+    </div>
+
+    <button type="button" class="action-btn" id="processBtn" disabled onclick="processAndDownload()">💾 Process & Download File</button>
+    <div id="procStatus" class="status"></div>
+  </div>
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+
+  let mode = 'add';
+  let fileType = null;
+  let pdfBytes = null, pdfDocJS = null, totalPages = 1, currPage = 1;
+  let loadedImg = null, wmLogoImg = null, wmLogoFile = null, origName = "output";
+  let eraseBoxes = [];
+
+  const canvas = document.getElementById('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  const canvasBox = document.getElementById('canvasBox');
+  const boxOverlay = document.getElementById('boxOverlay');
+  const activeDragBox = document.getElementById('activeDragBox');
+
+  function switchMode(m) {
+    mode = m;
+    document.getElementById('tabAdd').className = m === 'add' ? 'tab-btn active' : 'tab-btn';
+    document.getElementById('tabRemove').className = m === 'remove' ? 'tab-btn active rem' : 'tab-btn';
+    document.getElementById('panelAdd').style.display = m === 'add' ? 'block' : 'none';
+    document.getElementById('panelRemove').style.display = m === 'remove' ? 'block' : 'none';
+    renderPreview();
+  }
+
+  function toggleWmType() {
+    const t = document.getElementById('wmType').value;
+    document.getElementById('textField').style.display = t === 'text' ? 'block' : 'none';
+    document.getElementById('logoField').style.display = t === 'image' ? 'block' : 'none';
+    renderPreview();
+  }
+
+  document.getElementById('wmLogoInput').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    wmLogoFile = f;
+    const img = new Image();
+    img.onload = () => { wmLogoImg = img; renderPreview(); };
+    img.src = URL.createObjectURL(f);
+  });
+
+  document.getElementById('mainFile').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origName = file.name.replace(/\.[^.]+$/, '');
+    eraseBoxes = [];
+    const inMb = (file.size / (1024 * 1024)).toFixed(2);
+
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      fileType = 'pdf';
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        pdfBytes = new Uint8Array(ev.target.result);
+        pdfDocJS = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+        totalPages = pdfDocJS.numPages;
+        currPage = 1;
+        document.getElementById('fileInfo').innerText = `✅ PDF Loaded: ${file.name} (${totalPages} Pages, ${inMb} MB)`;
+        document.getElementById('pdfNav').style.display = 'flex';
+        document.getElementById('processBtn').disabled = false;
+        renderPreview();
+      };
+      reader.readAsArrayBuffer(file);
+    } else if (file.type.startsWith('image/')) {
+      fileType = 'image';
+      totalPages = 1;
+      currPage = 1;
+      const img = new Image();
+      img.onload = () => {
+        loadedImg = img;
+        document.getElementById('fileInfo').innerText = `✅ Image Loaded: ${file.name} (${inMb} MB)`;
+        document.getElementById('pdfNav').style.display = 'none';
+        document.getElementById('processBtn').disabled = false;
+        renderPreview();
+      };
+      img.src = URL.createObjectURL(file);
+    }
+  });
+
+  function changePage(delta) {
+    const np = currPage + delta;
+    if (np >= 1 && np <= totalPages) {
+      currPage = np;
+      renderPreview();
+    }
+  }
+
+  async function renderBaseToCanvas(targetCanvas, targetCtx, pageNum, scale = 1.2) {
+    if (fileType === 'pdf') {
+      const page = await pdfDocJS.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      targetCanvas.width = Math.max(1, Math.round(viewport.width));
+      targetCanvas.height = Math.max(1, Math.round(viewport.height));
+      await page.render({ canvasContext: targetCtx, viewport }).promise;
+    } else if (fileType === 'image' && loadedImg) {
+      targetCanvas.width = loadedImg.width;
+      targetCanvas.height = loadedImg.height;
+      targetCtx.drawImage(loadedImg, 0, 0);
+    }
+  }
+
+  function applyAddWatermarkCanvas(c, cx) {
+    const w = c.width, h = c.height;
+    const type = document.getElementById('wmType').value;
+    const pos = document.getElementById('wmPos').value;
+    const opacity = (parseFloat(document.getElementById('wmOpacity').value) || 22) / 100;
+    const size = parseFloat(document.getElementById('wmSize').value) || 75;
+    const color = document.getElementById('wmColor').value;
+    const text = document.getElementById('wmText').value || 'Watermark';
+
+    // Scale relative to canvas vs 595pt PDF width so preview matches PDF output accurately
+    const scaleFactor = w / 595;
+    const scaledSize = size * scaleFactor;
+
+    cx.save();
+    cx.globalAlpha = opacity;
+
+    const drawStamp = (x, y, angleRad) => {
+      cx.save();
+      cx.translate(x, y);
+      cx.rotate(angleRad);
+      if (type === 'image' && wmLogoImg) {
+        const logoW = scaledSize * 3;
+        const logoH = (wmLogoImg.height / wmLogoImg.width) * logoW;
+        cx.drawImage(wmLogoImg, -logoW / 2, -logoH / 2, logoW, logoH);
+      } else {
+        cx.fillStyle = color;
+        cx.font = `bold ${scaledSize}px sans-serif`;
+        cx.textAlign = 'center';
+        cx.textBaseline = 'middle';
+        cx.fillText(text, 0, 0);
+      }
+      cx.restore();
+    };
+
+    if (pos === 'center_straight') {
+      drawStamp(w / 2, h / 2, 0);
+    } else if (pos === 'center') {
+      drawStamp(w / 2, h / 2, -Math.PI / 5);
+    } else if (pos === 'bottom') {
+      drawStamp(w / 2, h - scaledSize * 1.1, 0);
+    } else if (pos === 'top') {
+      drawStamp(w / 2, scaledSize * 1.1, 0);
+    } else if (pos === 'tile') {
+      const stepX = Math.max(160 * scaleFactor, scaledSize * 4.5);
+      const stepY = Math.max(140 * scaleFactor, scaledSize * 3.8);
+      for (let y = stepY / 2; y < h; y += stepY) {
+        for (let x = stepX / 2; x < w; x += stepX) {
+          drawStamp(x, y, -Math.PI / 5);
+        }
+      }
+    }
+    cx.restore();
+  }
+
+  function applyRemoveWatermark(c, cx) {
+    const w = c.width, h = c.height;
+    const method = document.getElementById('remMethod').value;
+    const thresh = parseInt(document.getElementById('cleanThresh').value, 10) || 195;
+
+    if (method === 'auto' || method === 'both') {
+      const imgData = cx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum > thresh) {
+          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
+        }
+      }
+      cx.putImageData(imgData, 0, 0);
+    }
+
+    if (method === 'box' || method === 'both') {
+      cx.fillStyle = '#ffffff';
+      eraseBoxes.forEach(b => {
+        cx.fillRect(b.xRatio * w, b.yRatio * h, b.wRatio * w, b.hRatio * h);
+      });
+    }
+  }
+
+  async function renderPreview() {
+    if (!fileType) return;
+    document.getElementById('pgLabel').innerText = `${currPage} / ${totalPages}`;
+    await renderBaseToCanvas(canvas, ctx, currPage, 1.2);
+
+    if (mode === 'add') {
+      applyAddWatermarkCanvas(canvas, ctx);
+      boxOverlay.innerHTML = '';
+    } else {
+      applyRemoveWatermark(canvas, ctx);
+      drawEraseOverlays();
+    }
+  }
+
+  function drawEraseOverlays() {
+    boxOverlay.innerHTML = '';
+    const dispW = canvas.clientWidth || canvas.width;
+    const dispH = canvas.clientHeight || canvas.height;
+    eraseBoxes.forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'erase-rect';
+      div.style.left = (b.xRatio * dispW) + 'px';
+      div.style.top = (b.yRatio * dispH) + 'px';
+      div.style.width = (b.wRatio * dispW) + 'px';
+      div.style.height = (b.hRatio * dispH) + 'px';
+      boxOverlay.appendChild(div);
+    });
+  }
+
+  let dragging = false, sx = 0, sy = 0;
+  function getPt(e) {
+    const r = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: Math.max(0, Math.min(cx - r.left, r.width)),
+      y: Math.max(0, Math.min(cy - r.top, r.height)),
+      w: r.width, h: r.height
+    };
+  }
+
+  canvasBox.addEventListener('pointerdown', e => {
+    if (mode !== 'remove' || !fileType) return;
+    const method = document.getElementById('remMethod').value;
+    if (method === 'auto') return;
+    const p = getPt(e);
+    sx = p.x; sy = p.y; dragging = true;
+    activeDragBox.style.left = sx + 'px';
+    activeDragBox.style.top = sy + 'px';
+    activeDragBox.style.width = '0px';
+    activeDragBox.style.height = '0px';
+    activeDragBox.style.display = 'block';
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const p = getPt(e);
+    activeDragBox.style.left = Math.min(sx, p.x) + 'px';
+    activeDragBox.style.top = Math.min(sy, p.y) + 'px';
+    activeDragBox.style.width = Math.abs(p.x - sx) + 'px';
+    activeDragBox.style.height = Math.abs(p.y - sy) + 'px';
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false;
+    const r = canvas.getBoundingClientRect();
+    const x = parseFloat(activeDragBox.style.left);
+    const y = parseFloat(activeDragBox.style.top);
+    const w = parseFloat(activeDragBox.style.width);
+    const h = parseFloat(activeDragBox.style.height);
+    activeDragBox.style.display = 'none';
+    if (w > 8 && h > 8) {
+      eraseBoxes.push({ xRatio: x / r.width, yRatio: y / r.height, wRatio: w / r.width, hRatio: h / r.height });
+      renderPreview();
+    }
+  });
+
+  function parsePageSet(rangeStr, maxP) {
+    if (!rangeStr || !rangeStr.trim()) {
+      const all = new Set();
+      for (let i = 1; i <= maxP; i++) all.add(i);
+      return all;
+    }
+    const set = new Set();
+    rangeStr.split(',').forEach(part => {
+      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 1 && i <= maxP) set.add(i);
+      } else {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= maxP) set.add(n);
+      }
+    });
+    return set;
+  }
+
+  function hexToRgb(hex) {
+    const clean = (hex || '#888888').replace('#', '');
+    const num = parseInt(clean, 16);
+    return {
+      r: ((num >> 16) & 255) / 255,
+      g: ((num >> 8) & 255) / 255,
+      b: (num & 255) / 255
+    };
+  }
+
+  // Exact bottom-left origin calculation so the rotated box's true center sits at (cx, cy)
+  function getRotatedCenteredOrigin(cx, cy, boxW, boxH, angleDeg) {
+    const rad = (angleDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const halfW = boxW / 2;
+    const halfH = boxH / 2;
+    return {
+      x: cx - (halfW * cos - halfH * sin),
+      y: cy - (halfW * sin + halfH * cos)
+    };
+  }
+
+  async function processAndDownload() {
+    const btn = document.getElementById('processBtn');
+    const status = document.getElementById('procStatus');
+    btn.disabled = true;
+
+    try {
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d');
+
+      if (fileType === 'image') {
+        status.innerText = "⏳ Image process ho rahi hai...";
+        await renderBaseToCanvas(offCanvas, offCtx, 1, 1);
+        if (mode === 'add') applyAddWatermarkCanvas(offCanvas, offCtx);
+        else applyRemoveWatermark(offCanvas, offCtx);
+
+        offCanvas.toBlob(blob => {
+          const outMb = (blob.size / (1024 * 1024)).toFixed(2);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${origName}_${mode === 'add' ? 'Watermarked' : 'Cleaned'}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          status.innerText = `✅ Image download ho gayi (${outMb} MB)!`;
+        }, 'image/png');
+      } else if (fileType === 'pdf') {
+        const { PDFDocument, rgb, degrees, StandardFonts } = PDFLib;
+
+        if (mode === 'add') {
+          status.innerText = "⏳ Original PDF par exact center watermark lag raha hai...";
+          const pdfDoc = await PDFDocument.load(pdfBytes);
+          const targetSet = parsePageSet(document.getElementById('addPagesRange').value, pdfDoc.getPageCount());
+          const wmType = document.getElementById('wmType').value;
+          const pos = document.getElementById('wmPos').value;
+          const opacity = Math.max(0.05, Math.min(1, (parseFloat(document.getElementById('wmOpacity').value) || 22) / 100));
+          const size = parseFloat(document.getElementById('wmSize').value) || 75;
+          const { r, g, b } = hexToRgb(document.getElementById('wmColor').value);
+          const text = document.getElementById('wmText').value || 'Watermark';
+
+          let font = null;
+          let embLogo = null;
+          if (wmType === 'image' && wmLogoFile) {
+            const logoBytes = new Uint8Array(await wmLogoFile.arrayBuffer());
+            if ((wmLogoFile.type || '').includes('png') || /\.png$/i.test(wmLogoFile.name)) {
+              embLogo = await pdfDoc.embedPng(logoBytes);
+            } else {
+              embLogo = await pdfDoc.embedJpg(logoBytes);
+            }
+          } else {
+            font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+          }
+
+          const pages = pdfDoc.getPages();
+          for (let i = 0; i < pages.length; i++) {
+            const pgNum = i + 1;
+            if (!targetSet.has(pgNum)) continue;
+
+            if (i > 0 && i % 40 === 0) {
+              status.innerText = `⏳ Watermarking page ${pgNum} / ${pages.length}...`;
+              await new Promise(res => setTimeout(res, 0));
+            }
+
+            const pg = pages[i];
+            const { width: w, height: h } = pg.getSize();
+            const scaleFactor = w / 595;
+            const scaledSize = size * scaleFactor;
+
+            const drawAt = (cx, cy, rotDeg) => {
+              if (wmType === 'image' && embLogo) {
+                const drawW = scaledSize * 3;
+                const drawH = (embLogo.height / embLogo.width) * drawW;
+                const origin = getRotatedCenteredOrigin(cx, cy, drawW, drawH, rotDeg);
+                pg.drawImage(embLogo, {
+                  x: origin.x,
+                  y: origin.y,
+                  width: drawW,
+                  height: drawH,
+                  opacity,
+                  rotate: degrees(rotDeg)
+                });
+              } else if (font) {
+                const safeText = text.replace(/[^\x20-\x7E]/g, 'AtoZ');
+                const txtW = font.widthOfTextAtSize(safeText, scaledSize);
+                const txtH = scaledSize * 0.72;
+                const origin = getRotatedCenteredOrigin(cx, cy, txtW, txtH, rotDeg);
+                pg.drawText(safeText, {
+                  x: origin.x,
+                  y: origin.y,
+                  size: scaledSize,
+                  font,
+                  color: rgb(r, g, b),
+                  opacity,
+                  rotate: degrees(rotDeg)
+                });
+              }
+            };
+
+            if (pos === 'center_straight') {
+              drawAt(w / 2, h / 2, 0);
+            } else if (pos === 'center') {
+              drawAt(w / 2, h / 2, 36);
+            } else if (pos === 'bottom') {
+              drawAt(w / 2, scaledSize * 1.1, 0);
+            } else if (pos === 'top') {
+              drawAt(w / 2, h - scaledSize * 1.1, 0);
+            } else if (pos === 'tile') {
+              const stepX = Math.max(180 * scaleFactor, scaledSize * 4.5);
+              const stepY = Math.max(150 * scaleFactor, scaledSize * 3.8);
+              for (let y = stepY / 2; y < h; y += stepY) {
+                for (let x = stepX / 2; x < w; x += stepX) {
+                  drawAt(x, y, 36);
+                }
+              }
+            }
+          }
+
+          status.innerText = "⏳ Compact PDF save ho rahi hai...";
+          await new Promise(res => setTimeout(res, 0));
+          const finalBytes = await pdfDoc.save({ useObjectStreams: true });
+          const outMb = (finalBytes.byteLength / (1024 * 1024)).toFixed(2);
+          const blob = new Blob([finalBytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${origName}_Watermarked.pdf`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          status.innerText = `✅ Saved: ${outMb} MB (Exact Center & Size-Safe!)`;
+        } else {
+          const outPdf = await PDFDocument.create();
+          const scale = parseFloat(document.getElementById('remScale').value) || 1.35;
+
+          for (let p = 1; p <= totalPages; p++) {
+            status.innerText = `⏳ Cleaning page ${p} / ${totalPages}...`;
+            if (p > 1 && p % 15 === 0) await new Promise(res => setTimeout(res, 0));
+
+            await renderBaseToCanvas(offCanvas, offCtx, p, scale);
+            applyRemoveWatermark(offCanvas, offCtx);
+
+            const jpgDataUrl = offCanvas.toDataURL('image/jpeg', 0.78);
+            const jpgBytes = await fetch(jpgDataUrl).then(r => r.arrayBuffer());
+            const jpgImg = await outPdf.embedJpg(jpgBytes);
+            const page = outPdf.addPage([jpgImg.width, jpgImg.height]);
+            page.drawImage(jpgImg, { x: 0, y: 0, width: jpgImg.width, height: jpgImg.height });
+          }
+
+          const finalBytes = await outPdf.save({ useObjectStreams: true });
+          const outMb = (finalBytes.byteLength / (1024 * 1024)).toFixed(2);
+          const blob = new Blob([finalBytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${origName}_Cleaned.pdf`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          status.innerText = `✅ Cleaned PDF Saved: ${outMb} MB`;
+        }
+      }
+    } catch (err) {
+      status.innerText = "❌ Error: " + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

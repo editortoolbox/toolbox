@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Image Restoration HD & Color Grading Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 840px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 18px; color: #4fc3f7; }
+    .sub { margin: 0; font-size: 12px; color: #9aa5b1; }
+
+    .top-bar { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+    input[type="file"] {
+      flex: 1; min-width: 210px; background: #14171d; border: 1px dashed #4fc3f7;
+      padding: 9px; border-radius: 8px; color: #fff; font-size: 13px;
+    }
+
+    .btn {
+      background: #262d38; color: #fff; border: 1px solid #3c4657;
+      padding: 8px 12px; border-radius: 7px; font-size: 12px; font-weight: bold;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #343e4e; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn.warn { background: #ef6c00; border-color: #ff9800; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 620px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field select, .field input[type="text"], .field input[type="range"], .field input[type="color"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+    .field input[type="range"] { padding: 0; height: 32px; cursor: pointer; }
+    .field input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
+
+    .stage-wrap {
+      display: none; flex-direction: column; gap: 8px; margin-top: 12px;
+      background: #14171d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+    }
+    .stage-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: #cbd2d9;
+    }
+    .split-stage {
+      position: relative; width: 100%; max-width: 680px; margin: auto;
+      background: #0f1217; border-radius: 6px; overflow: hidden;
+      border: 1px solid #2e3646; touch-action: none; user-select: none;
+    }
+    .split-stage canvas { display: block; width: 100%; height: auto; }
+    .split-divider {
+      position: absolute; top: 0; bottom: 0; width: 2.5px; background: #4fc3f7;
+      box-shadow: 0 0 8px rgba(79, 195, 247, 0.85); pointer-events: none; z-index: 10;
+    }
+    .split-tag {
+      position: absolute; top: 8px; background: rgba(15, 18, 23, 0.85);
+      color: #fff; font-size: 10.5px; font-weight: bold; padding: 3px 8px;
+      border-radius: 4px; pointer-events: none; z-index: 12;
+    }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-line {
+      display: flex; justify-content: space-between; font-size: 12px; color: #9aa5b1; margin-top: 8px; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>✨ Image Restoration HD & Color Grading Studio</h1>
+    <p class="sub">Purani / dhundhli ya kharab colour combination wali image ko HD clarity, auto restore, aur Photoshop-style Hue / Color Shift / Tint ke saath fix karein.</p>
+
+    <div class="top-bar">
+      <input type="file" id="imgInput" accept="image/*" />
+      <button type="button" class="btn warn" id="resetBtn" onclick="resetAllAdjustments()" disabled>Reset All</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">1. HD Resolution & Image Restoration</strong>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>HD Output Scale (<span id="hdScaleVal">2.0</span>x):</label>
+        <input type="range" id="hdScale" min="1.0" max="3.0" step="0.25" value="2.0" oninput="document.getElementById('hdScaleVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Sharpen / Detail (<span id="sharpVal">45</span>%):</label>
+        <input type="range" id="sharpAmt" min="0" max="100" step="5" value="45" oninput="document.getElementById('sharpVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Fade / Haze Restore (<span id="fadeVal">20</span>%):</label>
+        <input type="range" id="fadeRestore" min="0" max="80" step="5" value="20" oninput="document.getElementById('fadeVal').innerText=this.value; scheduleRender();" />
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Brightness (<span id="brightVal">102</span>%):</label>
+        <input type="range" id="brightness" min="50" max="150" step="2" value="102" oninput="document.getElementById('brightVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Contrast (<span id="contrastVal">112</span>%):</label>
+        <input type="range" id="contrast" min="50" max="170" step="2" value="112" oninput="document.getElementById('contrastVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Color Look Preset:</label>
+        <select id="colorPreset" onchange="applyPreset()">
+          <option value="custom" selected>Custom Sliders</option>
+          <option value="natural_fix">Auto Natural Restore (Fix Dull/Cast)</option>
+          <option value="cool_clean">Cool Clean / Crisp</option>
+          <option value="warm_print">Warm Print / Editorial</option>
+          <option value="vivid_pop">Vibrant / Rich Color</option>
+          <option value="bw_sharp">Black & White Crisp</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">2. Color Badalne / Grading Controls (Hue Shift, Saturation, Tint & Target Color)</strong>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Hue Shift — Colour Badlein (<span id="hueVal">0</span>°):</label>
+        <input type="range" id="hueShift" min="-180" max="180" step="2" value="0" oninput="document.getElementById('hueVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Saturation — Colour Gehra/Kam (<span id="satVal">105</span>%):</label>
+        <input type="range" id="saturation" min="0" max="200" step="5" value="105" oninput="document.getElementById('satVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Warmth / Temp (<span id="tempVal">0</span>):</label>
+        <input type="range" id="tempShift" min="-50" max="50" step="2" value="0" oninput="document.getElementById('tempVal').innerText=this.value; scheduleRender();" />
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Tint Overlay Color:</label>
+        <input type="color" id="tintColor" value="#38bdf8" oninput="scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Tint Strength (<span id="tintAmtVal">0</span>%):</label>
+        <input type="range" id="tintAmt" min="0" max="60" step="2" value="0" oninput="document.getElementById('tintAmtVal').innerText=this.value; scheduleRender();" />
+      </div>
+      <div class="field">
+        <label>Tint Blend Mode:</label>
+        <select id="tintBlend" onchange="scheduleRender()">
+          <option value="soft-light" selected>Soft Light (Natural)</option>
+          <option value="color">Color (Pure Colour Change)</option>
+          <option value="hue">Hue Only</option>
+          <option value="overlay">Overlay</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage-head">
+        <span>Before / After Split (<strong id="splitPctTxt" style="color:#4fc3f7;">50%</strong>) — Line ko left/right drag karein</span>
+        <input type="range" id="splitSlider" min="0" max="100" value="50" style="width:150px;" oninput="setSplit(this.value)" />
+      </div>
+      <div class="split-stage" id="splitStage">
+        <canvas id="compCanvas"></canvas>
+        <div class="split-divider" id="splitDivider" style="left:50%;"></div>
+        <span class="split-tag" style="left:8px;">RESTORED</span>
+        <span class="split-tag" style="right:8px;">ORIGINAL</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>Save Format:</label>
+        <select id="outFormat" onchange="syncExt()">
+          <option value="png" selected>PNG (Lossless HD)</option>
+          <option value="jpeg">JPG (High Quality 95%)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Output File Name:</label>
+        <input type="text" id="outName" value="Restored_Image_HD.png" />
+      </div>
+    </div>
+
+    <button type="button" id="saveBtn" class="main-btn primary" disabled onclick="exportRestored()">⚡ Generate & Download HD Image</button>
+
+    <div class="status-line">
+      <span id="statusText">Select an image to start</span>
+      <span id="dimInfo"></span>
+    </div>
+
+    <button type="button" id="downloadBtn" class="main-btn success" onclick="triggerDownload()">💾 Save Restored Image</button>
+  </div>
+</div>
+
+<script>
+  let loadedImg = null;
+  let origCanvas = document.createElement('canvas');
+  let restoredCanvas = document.createElement('canvas');
+  let splitPct = 50;
+  let renderTimer = null;
+  let finalBlobUrl = null;
+  let finalFileName = "Restored_Image_HD.png";
+
+  const compCanvas = document.getElementById('compCanvas');
+  const compCtx = compCanvas.getContext('2d');
+  const splitStage = document.getElementById('splitStage');
+  const statusText = document.getElementById('statusText');
+
+  function syncExt() {
+    const fmt = document.getElementById('outFormat').value;
+    const inp = document.getElementById('outName');
+    const base = inp.value.replace(/\.(png|jpe?g)$/i, '') || 'Restored_Image_HD';
+    inp.value = fmt === 'jpeg' ? `${base}.jpg` : `${base}.png`;
+  }
+
+  function setSplit(val) {
+    splitPct = Math.max(0, Math.min(100, parseFloat(val) || 50));
+    document.getElementById('splitSlider').value = splitPct;
+    document.getElementById('splitPctTxt').innerText = `${Math.round(splitPct)}%`;
+    document.getElementById('splitDivider').style.left = `${splitPct}%`;
+    drawComparisonView();
+  }
+
+  splitStage.addEventListener('pointerdown', e => {
+    if (!loadedImg) return;
+    splitStage.setPointerCapture(e.pointerId);
+    updateSplitFromEvent(e);
+    const onMove = mv => updateSplitFromEvent(mv);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  function updateSplitFromEvent(e) {
+    const r = splitStage.getBoundingClientRect();
+    const pct = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
+    setSplit(pct);
+  }
+
+  function applyPreset() {
+    const p = document.getElementById('colorPreset').value;
+    if (p === 'custom') return;
+    if (p === 'natural_fix') {
+      setVals({ sharpAmt: 55, fadeRestore: 30, brightness: 104, contrast: 116, hueShift: 0, saturation: 112, tempShift: 0, tintAmt: 0 });
+    } else if (p === 'cool_clean') {
+      setVals({ sharpAmt: 50, fadeRestore: 15, brightness: 103, contrast: 114, hueShift: -12, saturation: 95, tempShift: -14, tintAmt: 0 });
+    } else if (p === 'warm_print') {
+      setVals({ sharpAmt: 45, fadeRestore: 15, brightness: 102, contrast: 110, hueShift: 8, saturation: 108, tempShift: 16, tintAmt: 0 });
+    } else if (p === 'vivid_pop') {
+      setVals({ sharpAmt: 60, fadeRestore: 20, brightness: 104, contrast: 122, hueShift: 0, saturation: 140, tempShift: 4, tintAmt: 0 });
+    } else if (p === 'bw_sharp') {
+      setVals({ sharpAmt: 65, fadeRestore: 25, brightness: 104, contrast: 130, hueShift: 0, saturation: 0, tempShift: 0, tintAmt: 0 });
+    }
+    scheduleRender();
+  }
+
+  function setVals(o) {
+    for (const [k, v] of Object.entries(o)) {
+      const el = document.getElementById(k);
+      if (el) el.value = v;
+    }
+    document.getElementById('sharpVal').innerText = document.getElementById('sharpAmt').value;
+    document.getElementById('fadeVal').innerText = document.getElementById('fadeRestore').value;
+    document.getElementById('brightVal').innerText = document.getElementById('brightness').value;
+    document.getElementById('contrastVal').innerText = document.getElementById('contrast').value;
+    document.getElementById('hueVal').innerText = document.getElementById('hueShift').value;
+    document.getElementById('satVal').innerText = document.getElementById('saturation').value;
+    document.getElementById('tempVal').innerText = document.getElementById('tempShift').value;
+    document.getElementById('tintAmtVal').innerText = document.getElementById('tintAmt').value;
+  }
+
+  function resetAllAdjustments() {
+    document.getElementById('colorPreset').value = 'custom';
+    setVals({
+      hdScale: 2.0,
+      sharpAmt: 45,
+      fadeRestore: 20,
+      brightness: 102,
+      contrast: 112,
+      hueShift: 0,
+      saturation: 105,
+      tempShift: 0,
+      tintColor: '#38bdf8',
+      tintAmt: 0
+    });
+    document.getElementById('hdScaleVal').innerText = '2.0';
+    document.getElementById('tintBlend').value = 'soft-light';
+    scheduleRender();
+  }
+
+  document.getElementById('imgInput').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const base = f.name.replace(/\.[^.]+$/, '');
+    const fmt = document.getElementById('outFormat').value;
+    document.getElementById('outName').value = `${base}_HD.${fmt === 'jpeg' ? 'jpg' : 'png'}`;
+    document.getElementById('downloadBtn').style.display = 'none';
+
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      loadedImg = img;
+      document.getElementById('resetBtn').disabled = false;
+      document.getElementById('saveBtn').disabled = false;
+      document.getElementById('stageWrap').style.display = 'flex';
+      document.getElementById('dimInfo').innerText = `Source: ${img.naturalWidth} × ${img.naturalHeight}px`;
+      statusText.innerText = `Loaded: ${f.name}`;
+      renderRestoredAndOriginal();
+    };
+    img.src = url;
+  });
+
+  function scheduleRender() {
+    if (!loadedImg) return;
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderRestoredAndOriginal, 70);
+  }
+
+  function applyPixelRestoreAndColor(ctx, w, h, sharpAmt, fadeRestore, tempShift, tintHex, tintAmt, tintBlend) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const src = imgData.data;
+    const out = new Uint8ClampedArray(src);
+
+    const s = (sharpAmt / 100) * 1.1;
+    const fadeLift = (fadeRestore / 100) * 18;
+    const tempR = tempShift * 1.1;
+    const tempB = -tempShift * 1.1;
+
+    if (s > 0.01) {
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = (y * w + x) * 4;
+          const up = ((y - 1) * w + x) * 4;
+          const dn = ((y + 1) * w + x) * 4;
+          const lf = (y * w + (x - 1)) * 4;
+          const rt = (y * w + (x + 1)) * 4;
+
+          for (let c = 0; c < 3; c++) {
+            const center = src[idx + c];
+            const avg = (src[up + c] + src[dn + c] + src[lf + c] + src[rt + c]) * 0.25;
+            out[idx + c] = Math.max(0, Math.min(255, center + (center - avg) * s));
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < out.length; i += 4) {
+      let r = out[i] + tempR;
+      let g = out[i + 1];
+      let b = out[i + 2] + tempB;
+
+      if (fadeLift > 0) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum < 140) {
+          const factor = (140 - lum) / 140;
+          r += fadeLift * factor * 0.6;
+          g += fadeLift * factor * 0.6;
+          b += fadeLift * factor * 0.6;
+        }
+      }
+
+      out[i] = Math.max(0, Math.min(255, r));
+      out[i + 1] = Math.max(0, Math.min(255, g));
+      out[i + 2] = Math.max(0, Math.min(255, b));
+    }
+
+    ctx.putImageData(new ImageData(out, w, h), 0, 0);
+
+    if (tintAmt > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.65, tintAmt / 100);
+      ctx.globalCompositeOperation = tintBlend || 'soft-light';
+      ctx.fillStyle = tintHex || '#38bdf8';
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+  }
+
+  function renderRestoredAndOriginal() {
+    if (!loadedImg) return;
+    const hdScale = parseFloat(document.getElementById('hdScale').value) || 2.0;
+    const sharpAmt = parseFloat(document.getElementById('sharpAmt').value) || 0;
+    const fadeRestore = parseFloat(document.getElementById('fadeRestore').value) || 0;
+    const brightness = parseFloat(document.getElementById('brightness').value) || 100;
+    const contrast = parseFloat(document.getElementById('contrast').value) || 100;
+    const hueShift = parseFloat(document.getElementById('hueShift').value) || 0;
+    const saturation = parseFloat(document.getElementById('saturation').value) || 100;
+    const tempShift = parseFloat(document.getElementById('tempShift').value) || 0;
+    const tintColor = document.getElementById('tintColor').value;
+    const tintAmt = parseFloat(document.getElementById('tintAmt').value) || 0;
+    const tintBlend = document.getElementById('tintBlend').value;
+
+    const maxPrevSide = 1200;
+    const baseRatio = Math.min(1, maxPrevSide / Math.max(loadedImg.naturalWidth, loadedImg.naturalHeight));
+    const pw = Math.max(1, Math.round(loadedImg.naturalWidth * baseRatio));
+    const ph = Math.max(1, Math.round(loadedImg.naturalHeight * baseRatio));
+
+    origCanvas.width = pw;
+    origCanvas.height = ph;
+    const octx = origCanvas.getContext('2d');
+    octx.drawImage(loadedImg, 0, 0, pw, ph);
+
+    restoredCanvas.width = pw;
+    restoredCanvas.height = ph;
+    const rctx = restoredCanvas.getContext('2d', { willReadFrequently: true });
+    rctx.save();
+    rctx.imageSmoothingEnabled = true;
+    rctx.imageSmoothingQuality = 'high';
+    rctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) hue-rotate(${hueShift}deg)`;
+    rctx.drawImage(loadedImg, 0, 0, pw, ph);
+    rctx.restore();
+
+    applyPixelRestoreAndColor(rctx, pw, ph, sharpAmt, fadeRestore, tempShift, tintColor, tintAmt, tintBlend);
+
+    const outW = Math.round(loadedImg.naturalWidth * hdScale);
+    const outH = Math.round(loadedImg.naturalHeight * hdScale);
+    document.getElementById('dimInfo').innerText = `Source: ${loadedImg.naturalWidth}×${loadedImg.naturalHeight} → HD Export: ${outW}×${outH}px`;
+
+    drawComparisonView();
+  }
+
+  function drawComparisonView() {
+    if (!loadedImg) return;
+    const w = origCanvas.width;
+    const h = origCanvas.height;
+    compCanvas.width = w;
+    compCanvas.height = h;
+
+    const cutX = Math.round((splitPct / 100) * w);
+    compCtx.drawImage(restoredCanvas, 0, 0);
+    if (cutX < w) {
+      compCtx.drawImage(origCanvas, cutX, 0, w - cutX, h, cutX, 0, w - cutX, h);
+    }
+  }
+
+  async function exportRestored() {
+    if (!loadedImg) return;
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    document.getElementById('downloadBtn').style.display = 'none';
+    statusText.innerText = 'Generating HD image...';
+
+    try {
+      const hdScale = parseFloat(document.getElementById('hdScale').value) || 2.0;
+      const sharpAmt = parseFloat(document.getElementById('sharpAmt').value) || 0;
+      const fadeRestore = parseFloat(document.getElementById('fadeRestore').value) || 0;
+      const brightness = parseFloat(document.getElementById('brightness').value) || 100;
+      const contrast = parseFloat(document.getElementById('contrast').value) || 100;
+      const hueShift = parseFloat(document.getElementById('hueShift').value) || 0;
+      const saturation = parseFloat(document.getElementById('saturation').value) || 100;
+      const tempShift = parseFloat(document.getElementById('tempShift').value) || 0;
+      const tintColor = document.getElementById('tintColor').value;
+      const tintAmt = parseFloat(document.getElementById('tintAmt').value) || 0;
+      const tintBlend = document.getElementById('tintBlend').value;
+      const fmt = document.getElementById('outFormat').value;
+
+      const outW = Math.max(1, Math.round(loadedImg.naturalWidth * hdScale));
+      const outH = Math.max(1, Math.round(loadedImg.naturalHeight * hdScale));
+
+      const fullC = document.createElement('canvas');
+      fullC.width = outW;
+      fullC.height = outH;
+      const fctx = fullC.getContext('2d', { willReadFrequently: true });
+      fctx.save();
+      fctx.imageSmoothingEnabled = true;
+      fctx.imageSmoothingQuality = 'high';
+      fctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) hue-rotate(${hueShift}deg)`;
+      fctx.drawImage(loadedImg, 0, 0, outW, outH);
+      fctx.restore();
+
+      applyPixelRestoreAndColor(fctx, outW, outH, sharpAmt, fadeRestore, tempShift, tintColor, tintAmt, tintBlend);
+
+      const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
+      const q = fmt === 'jpeg' ? 0.95 : undefined;
+      const blob = await new Promise(r => fullC.toBlob(r, mime, q));
+
+      if (finalBlobUrl) URL.revokeObjectURL(finalBlobUrl);
+      finalBlobUrl = URL.createObjectURL(blob);
+
+      let fn = (document.getElementById('outName').value || `Restored_Image_HD.${fmt === 'jpeg' ? 'jpg' : 'png'}`).trim();
+      if (fmt === 'jpeg' && !/\.jpe?g$/i.test(fn)) fn = fn.replace(/\.png$/i, '') + '.jpg';
+      if (fmt === 'png' && !/\.png$/i.test(fn)) fn = fn.replace(/\.jpe?g$/i, '') + '.png';
+      finalFileName = fn;
+
+      statusText.innerText = `Ready! (${outW}×${outH}px)`;
+      document.getElementById('downloadBtn').style.display = 'block';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  function triggerDownload() {
+    if (!finalBlobUrl) return;
+    const a = document.createElement('a');
+    a.href = finalBlobUrl;
+    a.download = finalFileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+</script>
+</body>
+</html>

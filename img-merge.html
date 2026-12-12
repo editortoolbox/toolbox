@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Image Merger Studio (Exact Size, Border, Outer Margin & Multi-Page HD)</title>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 860px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 18px; color: #4fc3f7; }
+    .sub { margin: 0; font-size: 12px; color: #9aa5b1; }
+
+    .top-bar { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+    input[type="file"] {
+      flex: 1; min-width: 210px; background: #14171d; border: 1px dashed #4fc3f7;
+      padding: 9px; border-radius: 8px; color: #fff; font-size: 13px;
+    }
+
+    .btn {
+      background: #262d38; color: #fff; border: 1px solid #3c4657;
+      padding: 8px 11px; border-radius: 7px; font-size: 12px; font-weight: bold;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #343e4e; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn.danger { background: #c62828; border-color: #e53935; }
+    .btn.warn { background: #ef6c00; border-color: #ff9800; }
+    .btn.info { background: #0277bd; border-color: #039be5; }
+    .btn.teal { background: #00695c; border-color: #00897b; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field select, .field input[type="text"], .field input[type="number"], .field input[type="range"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+    .field input[type="range"] { padding: 0; height: 32px; cursor: pointer; }
+
+    /* Custom Sheet Size Row */
+    .custom-sheet-row {
+      display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px;
+      background: #14171d; border: 1px solid #2e3646; border-radius: 8px; padding: 10px;
+    }
+    @media (max-width: 600px) { .custom-sheet-row { grid-template-columns: 1fr; } }
+
+    .queue-strip {
+      display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 6px;
+    }
+    .q-chip {
+      background: #14171d; border: 1px solid #2e3646; border-radius: 8px;
+      padding: 7px; min-width: 132px; max-width: 145px; flex-shrink: 0;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .q-chip.active { border-color: #4fc3f7; box-shadow: 0 0 0 1px #4fc3f7; }
+    .q-thumb {
+      width: 100%; height: 68px; object-fit: contain; background: #0f1217; border-radius: 4px;
+    }
+    .q-name {
+      font-size: 10.5px; color: #cbd2d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .q-dim-badge {
+      font-size: 10px; color: #81d4fa; text-align: center; background: #1e232d;
+      border-radius: 4px; padding: 2px 4px;
+    }
+    .q-btns { display: flex; gap: 3px; }
+    .q-btns button {
+      flex: 1; background: #262d38; color: #fff; border: 1px solid #3c4657;
+      border-radius: 4px; padding: 3px 0; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    .q-btns button:disabled { opacity: 0.3; }
+    .q-btns button.del { background: #c62828; border-color: #e53935; }
+
+    .stage-wrap {
+      display: none; flex-direction: column; gap: 8px; margin-top: 12px;
+      background: #14171d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+    }
+    .stage-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: #cbd2d9;
+    }
+
+    /* Exact Dimensions & Border Box for Selected Image */
+    .exact-dim-panel {
+      background: #1a212b; border: 1px solid #0277bd; border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .exact-dim-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+      font-size: 12px; color: #4fc3f7; font-weight: bold;
+    }
+    .exact-dim-inputs {
+      display: grid; grid-template-columns: 1fr 1fr 110px auto auto; gap: 8px; align-items: end;
+    }
+    @media (max-width: 680px) {
+      .exact-dim-inputs { grid-template-columns: 1fr 1fr; }
+    }
+    .preset-strip {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 11px; color: #9aa5b1;
+    }
+    .preset-btn {
+      background: #243040; color: #b3e5fc; border: 1px solid #35526b;
+      padding: 4px 8px; border-radius: 5px; font-size: 11px; cursor: pointer;
+    }
+    .preset-btn:hover { background: #0277bd; color: #fff; }
+
+    /* Border & Outer Margin Control Panel */
+    .border-panel {
+      background: #182026; border: 1px solid #2e404d; border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .border-top-row {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .border-controls {
+      display: grid; grid-template-columns: 1.2fr 1.2fr 1fr; gap: 10px; align-items: end;
+    }
+    @media (max-width: 680px) {
+      .border-controls { grid-template-columns: 1fr; }
+    }
+    .border-quick-row {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 11px; color: #9aa5b1;
+    }
+
+    .size-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 8px; padding: 8px 10px;
+      font-size: 12px;
+    }
+    .size-bar input[type="range"] {
+      flex: 1; min-width: 110px; cursor: pointer;
+    }
+    .sheet-canvas-box {
+      position: relative; width: 100%; max-width: 520px; aspect-ratio: 1 / 1.414;
+      margin: auto; background: #ffffff; border-radius: 6px; overflow: hidden;
+      box-shadow: 0 6px 22px rgba(0,0,0,0.65); touch-action: none; user-select: none;
+    }
+    .placed-img-node {
+      position: absolute; cursor: move; border: 2px dashed transparent;
+      transform-origin: top left; touch-action: none;
+      background: #ffffff;
+    }
+    .placed-img-node.selected {
+      border-color: #0288d1; box-shadow: 0 0 0 2px rgba(2, 136, 209, 0.35); z-index: 15;
+    }
+    .placed-img-node img {
+      width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none;
+    }
+    .node-tag {
+      position: absolute; top: 2px; left: 2px;
+      background: rgba(15, 18, 23, 0.88); color: #4fc3f7;
+      font-size: 10px; font-weight: bold; padding: 2px 5px; border-radius: 3px; pointer-events: none;
+    }
+
+    .resize-handle {
+      position: absolute; width: 22px; height: 22px;
+      background: #0288d1; border: 2.5px solid #ffffff; border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.55); z-index: 25; touch-action: none;
+      display: none;
+    }
+    .placed-img-node.selected .resize-handle { display: block; }
+    .rh-nw { left: -11px; top: -11px; cursor: nwse-resize; }
+    .rh-ne { right: -11px; top: -11px; cursor: nesw-resize; }
+    .rh-sw { left: -11px; bottom: -11px; cursor: nesw-resize; }
+    .rh-se { right: -11px; bottom: -11px; cursor: nwse-resize; }
+
+    .multi-scale-box {
+      display: none; margin-top: 10px; background: #14171d; border: 1px solid #2e3646;
+      border-radius: 8px; padding: 10px; flex-direction: column; gap: 6px; font-size: 12px;
+    }
+
+    .out-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    @media (max-width: 520px) { .out-row { grid-template-columns: 1fr; } }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-line {
+      display: flex; justify-content: space-between; font-size: 12px; color: #9aa5b1; margin-top: 8px; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>🖼️ Standalone Image Merger Studio (Pro Exact Size & Border)</h1>
+    <p class="sub">Har image ki apni exact size, custom border, aur border ke bahar safed outer margin set karke exact size PNG ya PDF banayein.</p>
+
+    <div class="top-bar">
+      <input type="file" id="imgInput" accept="image/*" multiple />
+      <button type="button" class="btn" id="sortBtn" onclick="sortImages()" disabled>Sort A-Z</button>
+      <button type="button" class="btn danger" id="clearBtn" onclick="clearImages()" disabled>Clear All</button>
+    </div>
+
+    <div class="queue-strip" id="queueStrip"></div>
+  </div>
+
+  <!-- 1. Page Mode & Placement -->
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">1. Page Sheet Size, Exact Image Size, Border & Outer Margin</strong>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>Merge Mode:</label>
+        <select id="mergeMode" onchange="onModeChange()">
+          <option value="single_free" selected>1 Page — Exact Custom Size / Pick & Place</option>
+          <option value="single_2up">1 Page — 2 Images Side-by-Side (Left & Right)</option>
+          <option value="single_2stack">1 Page — 2 Images Top & Bottom (Up & Down)</option>
+          <option value="single_4grid">1 Page — 4 Images (2×2 Grid)</option>
+          <option value="multi_page">Separate Pages — Har Image Alag Page Par</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Page Sheet Size (Jis Page Par Set Karna Hai):</label>
+        <select id="sheetSize" onchange="onSheetSizeChange()">
+          <option value="a4_p" selected>A4 Portrait (210 × 297 mm / 21 × 29.7 cm)</option>
+          <option value="a4_l">A4 Landscape (297 × 210 mm / 29.7 × 21 cm)</option>
+          <option value="a5_p">A5 Portrait (148 × 210 mm / 14.8 × 21 cm)</option>
+          <option value="letter">US Letter (215.9 × 279.4 mm / 8.5 × 11 in)</option>
+          <option value="4x6">4 × 6 Inch Photo Sheet (101.6 × 152.4 mm)</option>
+          <option value="img_exact">Exact 1st Image Size (100% Original Ratio)</option>
+          <option value="custom_sheet">Custom Page Size (Apni Width × Height Dalen)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Custom Page Sheet Size Inputs -->
+    <div class="custom-sheet-row" id="customSheetRow">
+      <div class="field">
+        <label>Page Width:</label>
+        <input type="number" id="customSheetW" value="21" step="0.1" min="1" oninput="onSheetSizeChange()" />
+      </div>
+      <div class="field">
+        <label>Page Height:</label>
+        <input type="number" id="customSheetH" value="29.7" step="0.1" min="1" oninput="onSheetSizeChange()" />
+      </div>
+      <div class="field">
+        <label>Page Unit:</label>
+        <select id="customSheetUnit" onchange="onSheetSizeChange()">
+          <option value="cm" selected>cm (Centimeter)</option>
+          <option value="mm">mm (Millimeter)</option>
+          <option value="in">inch (Inches)</option>
+          <option value="px">px (Pixels @ 300 DPI)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Separate Pages Shrink/Fit Control -->
+    <div class="multi-scale-box" id="multiScaleBox">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Selected Image Page Size % (<strong id="multiSelName" style="color:#4fc3f7;">None</strong>): <strong id="multiScaleVal">100</strong>%</span>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="btn" onclick="adjustMultiScale(-10)">➖ Chhota</button>
+          <button type="button" class="btn" onclick="adjustMultiScale(10)">➕ Bada</button>
+          <button type="button" class="btn info" onclick="setMultiScale(100)">100%</button>
+        </div>
+      </div>
+      <input type="range" id="multiScaleSlider" min="15" max="100" step="5" value="100" oninput="setMultiScale(this.value)" />
+    </div>
+
+    <!-- Single-Page Visual Pick & Exact Size Stage -->
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage-toolbar">
+        <span>Selected: <strong id="selImgLabel" style="color:#4fc3f7;">None</strong> (<strong id="selSizeLabel">0 × 0 cm</strong>)</span>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn info" onclick="rotateSelected()">↻ Rotate 90° (Sidha)</button>
+          <button type="button" class="btn info" onclick="fitSelectedFull()">⛶ 100% Full Fit</button>
+          <button type="button" class="btn teal" onclick="duplicateSelected()">➕ Duplicate Copy</button>
+          <button type="button" class="btn" onclick="nudgeSelected(-1.5, 0)">←</button>
+          <button type="button" class="btn" onclick="nudgeSelected(1.5, 0)">→</button>
+          <button type="button" class="btn" onclick="nudgeSelected(0, -1.5)">↑</button>
+          <button type="button" class="btn" onclick="nudgeSelected(0, 1.5)">↓</button>
+          <button type="button" class="btn warn" onclick="autoArrangeSinglePage()">Auto Arrange</button>
+        </div>
+      </div>
+
+      <!-- Exact Width & Height Box for Selected Image -->
+      <div class="exact-dim-panel">
+        <div class="exact-dim-header">
+          <span>📐 Selected Image Ki Exact Size Set Karein (Har Image Alag Size Ki Ho Sakti Hai):</span>
+          <label style="display:flex; align-items:center; gap:4px; cursor:pointer; color:#cbd2d9; font-weight:normal;">
+            <input type="checkbox" id="lockRatioChk" checked /> Lock Ratio (Proportion)
+          </label>
+        </div>
+
+        <div class="exact-dim-inputs">
+          <div class="field">
+            <label>Width (Chaurai):</label>
+            <input type="number" id="exactWInput" step="0.1" min="0.1" placeholder="e.g. 5" oninput="onExactDimInput('w')" />
+          </div>
+          <div class="field">
+            <label>Height (Unchai):</label>
+            <input type="number" id="exactHInput" step="0.1" min="0.1" placeholder="e.g. 7" oninput="onExactDimInput('h')" />
+          </div>
+          <div class="field">
+            <label>Unit:</label>
+            <select id="dimUnitSelect" onchange="syncExactInputsFromSelected()">
+              <option value="cm" selected>cm</option>
+              <option value="mm">mm</option>
+              <option value="in">inch</option>
+              <option value="px">px</option>
+            </select>
+          </div>
+          <button type="button" class="btn info" onclick="applyExactDimensions()">✅ Set Size</button>
+          <button type="button" class="btn" onclick="centerSelectedOnPage()">⌖ Center</button>
+        </div>
+
+        <div class="preset-strip">
+          <span>Quick School/Print Sizes:</span>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(3.5, 4.5, 'cm')">Passport (3.5×4.5 cm)</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(5, 5, 'cm')">5×5 cm</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(6, 4, 'cm')">6×4 cm</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(8, 6, 'cm')">8×6 cm</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(10, 7, 'cm')">10×7 cm</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(10, 15, 'cm')">10×15 cm</button>
+          <button type="button" class="preset-btn" onclick="applyQuickPreset(8.5, 5.5, 'cm')">ID Card (8.5×5.5 cm)</button>
+        </div>
+      </div>
+
+      <!-- Per-Image Border & Outer Margin Control Panel -->
+      <div class="border-panel">
+        <div class="border-top-row">
+          <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; font-weight:bold; color:#80cbc4;">
+            <input type="checkbox" id="selBorderChk" onchange="onBorderSettingChange()" style="width:16px; height:16px; cursor:pointer;" />
+            🖼️ Selected Image Par Border Lagayein (On / Off)
+          </label>
+          <button type="button" class="btn teal" onclick="applyBorderToAll()">Sab Images Par Same Border & Margin Lagayein</button>
+        </div>
+
+        <div class="border-controls" id="borderControlsRow">
+          <div class="field">
+            <label>Border Line Motai (<strong id="borderWidthVal" style="color:#4fc3f7;">1.0</strong> mm / <span id="borderPtVal">2.8</span> pt):</label>
+            <input type="range" id="selBorderWidthRange" min="0.2" max="6.0" step="0.2" value="1.0" oninput="onBorderSettingChange()" />
+          </div>
+          <div class="field">
+            <label>Border Ke Bahar Safed Margin (<strong id="outerMarginVal" style="color:#80cbc4;">2.0</strong> mm):</label>
+            <input type="range" id="selOuterMarginRange" min="0.0" max="15.0" step="0.5" value="2.0" oninput="onBorderSettingChange()" />
+          </div>
+          <div class="field">
+            <label>Border Shade / Color:</label>
+            <select id="selBorderShade" onchange="onBorderSettingChange()">
+              <option value="#000000" selected>Pure Black (Sharp B&W)</option>
+              <option value="#404040">Dark Gray (75% Grayscale)</option>
+              <option value="#757575">Medium Gray (50% Grayscale)</option>
+              <option value="#b0b0b0">Light Gray (30% Grayscale)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="border-quick-row" id="borderQuickRow">
+          <span>Quick Line:</span>
+          <button type="button" class="preset-btn" onclick="setQuickBorder(0.4)">Patli (0.4mm)</button>
+          <button type="button" class="preset-btn" onclick="setQuickBorder(1.0)">Medium (1mm)</button>
+          <button type="button" class="preset-btn" onclick="setQuickBorder(2.5)">Moti (2.5mm)</button>
+          <span style="margin-left:6px;">Outer Margin:</span>
+          <button type="button" class="preset-btn" onclick="setQuickOuterMargin(0)">0 mm</button>
+          <button type="button" class="preset-btn" onclick="setQuickOuterMargin(2.0)">2 mm</button>
+          <button type="button" class="preset-btn" onclick="setQuickOuterMargin(4.0)">4 mm</button>
+          <button type="button" class="preset-btn" onclick="setQuickOuterMargin(6.0)">6 mm</button>
+        </div>
+      </div>
+
+      <div class="size-bar">
+        <span>Quick Resize Slider:</span>
+        <button type="button" class="btn" onclick="scaleSelected(-4)">➖ Chhota</button>
+        <input type="range" id="selWidthSlider" min="3" max="100" step="1" value="45" oninput="setSelectedWidthPct(this.value)" />
+        <button type="button" class="btn" onclick="scaleSelected(4)">➕ Bada</button>
+      </div>
+
+      <div class="sheet-canvas-box" id="sheetBox"></div>
+    </div>
+  </div>
+
+  <!-- 2. HD Resolution, Clarity & Color Mode -->
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">2. HD Resolution, Clarity & Color (Color / Grayscale / Black & White)</strong>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Color Mode:</label>
+        <select id="colorMode" onchange="refreshStage()">
+          <option value="color" selected>Full Color (Original)</option>
+          <option value="gray">Grayscale (Clean Photo Gray)</option>
+          <option value="bw">Black & White (Light Print Ink)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>HD / Resolution Scale (<span id="hdScaleVal">1.5</span>x):</label>
+        <input type="range" id="hdScaleRange" min="1.0" max="3.0" step="0.25" value="1.5" oninput="document.getElementById('hdScaleVal').innerText=this.value; refreshStage();" />
+      </div>
+      <div class="field">
+        <label>Brightness / Clarity (<span id="contrastVal">100</span>%):</label>
+        <input type="range" id="contrastRange" min="70" max="150" step="5" value="100" oninput="document.getElementById('contrastVal').innerText=this.value; refreshStage();" />
+      </div>
+    </div>
+
+    <div class="grid-2" id="bwThreshRow" style="display:none;">
+      <div class="field">
+        <label>Black & White Darkness (<span id="bwThreshVal">90</span> / 255 — Kam = Halka Print):</label>
+        <input type="range" id="bwThreshRange" min="40" max="210" step="5" value="90" oninput="document.getElementById('bwThreshVal').innerText=this.value; refreshStage();" />
+      </div>
+      <div class="field">
+        <label>Print Tip:</label>
+        <input type="text" value="Photo ke liye 75-95 ya Grayscale rakhein" disabled />
+      </div>
+    </div>
+
+    <div class="out-row" id="pdfOutRow">
+      <div class="field">
+        <label>Output Format:</label>
+        <select id="outFormatMain" onchange="syncOutFormat()">
+          <option value="pdf" selected>Merged PDF (.pdf — Exact Print Size)</option>
+          <option value="png_sheet">Single Merged Image (.png)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Output File Name:</label>
+        <input type="text" id="outName" value="Merged_Images_HD.pdf" />
+      </div>
+    </div>
+
+    <button type="button" id="generateBtn" class="main-btn primary" disabled onclick="generateOutput()">⚡ Merge & Generate HD Output</button>
+
+    <div class="status-line">
+      <span id="statusText">Select images to start</span>
+      <span id="infoText">0 Images</span>
+    </div>
+
+    <button type="button" id="downloadBtn" class="main-btn success" onclick="downloadResult()">💾 Download File</button>
+  </div>
+</div>
+
+<script>
+  let items = [];
+  let selectedId = null;
+  let resultUrl = null;
+  let resultFilename = "Merged_Images_HD.pdf";
+
+  const imgInput = document.getElementById('imgInput');
+  const queueStrip = document.getElementById('queueStrip');
+  const stageWrap = document.getElementById('stageWrap');
+  const multiScaleBox = document.getElementById('multiScaleBox');
+  const sheetBox = document.getElementById('sheetBox');
+  const generateBtn = document.getElementById('generateBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusText = document.getElementById('statusText');
+
+  function formatBytes(b) {
+    if (!b) return '0 B';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(2) + ' MB';
+  }
+
+  function syncOutFormat() {
+    const val = document.getElementById('outFormatMain').value;
+    const inp = document.getElementById('outName');
+    const base = inp.value.replace(/\.(pdf|png)$/i, '') || 'Merged_Images_HD';
+    inp.value = val === 'png_sheet' ? `${base}.png` : `${base}.pdf`;
+  }
+
+  function getEffectiveDims(it) {
+    const swap = it.rotation === 90 || it.rotation === 270;
+    return {
+      w: swap ? it.natH : it.natW,
+      h: swap ? it.natW : it.natH
+    };
+  }
+
+  function toMm(val, unit) {
+    const v = parseFloat(val) || 1;
+    if (unit === 'cm') return v * 10;
+    if (unit === 'in') return v * 25.4;
+    if (unit === 'px') return (v / 300) * 25.4;
+    return v;
+  }
+
+  function fromMm(mm, unit) {
+    if (unit === 'cm') return mm / 10;
+    if (unit === 'in') return mm / 25.4;
+    if (unit === 'px') return (mm / 25.4) * 300;
+    return mm;
+  }
+
+  function getSheetPhysicalMm() {
+    const sheetSize = document.getElementById('sheetSize').value;
+    if (sheetSize === 'a4_p') return { wMm: 210, hMm: 297, isExactImg: false };
+    if (sheetSize === 'a4_l') return { wMm: 297, hMm: 210, isExactImg: false };
+    if (sheetSize === 'a5_p') return { wMm: 148, hMm: 210, isExactImg: false };
+    if (sheetSize === 'letter') return { wMm: 215.9, hMm: 279.4, isExactImg: false };
+    if (sheetSize === '4x6') return { wMm: 101.6, hMm: 152.4, isExactImg: false };
+    if (sheetSize === 'custom_sheet') {
+      const cw = parseFloat(document.getElementById('customSheetW').value) || 21;
+      const ch = parseFloat(document.getElementById('customSheetH').value) || 29.7;
+      const cu = document.getElementById('customSheetUnit').value;
+      return { wMm: Math.max(10, toMm(cw, cu)), hMm: Math.max(10, toMm(ch, cu)), isExactImg: false };
+    }
+    if (items.length > 0) {
+      const d = getEffectiveDims(items[0]);
+      return {
+        wMm: (d.w / 300) * 25.4,
+        hMm: (d.h / 300) * 25.4,
+        isExactImg: true,
+        natW: d.w,
+        natH: d.h
+      };
+    }
+    return { wMm: 210, hMm: 297, isExactImg: false };
+  }
+
+  function getSheetAspectWH() {
+    const phys = getSheetPhysicalMm();
+    return phys.wMm / Math.max(0.1, phys.hMm);
+  }
+
+  function getItemAspectOnSheet(it) {
+    const d = getEffectiveDims(it);
+    const sheetWH = getSheetAspectWH();
+    return (d.h / Math.max(1, d.w)) * sheetWH;
+  }
+
+  function formatItemPhysicalSize(it) {
+    const phys = getSheetPhysicalMm();
+    const unit = document.getElementById('dimUnitSelect') ? document.getElementById('dimUnitSelect').value : 'cm';
+    const wMm = (it.wPct / 100) * phys.wMm;
+    const hMm = (it.hPct / 100) * phys.hMm;
+    const dec = unit === 'px' ? 0 : (unit === 'mm' ? 1 : 2);
+    return `${fromMm(wMm, unit).toFixed(dec)} × ${fromMm(hMm, unit).toFixed(dec)} ${unit}`;
+  }
+
+  function getResolvedBorderColor(it) {
+    const colorMode = document.getElementById('colorMode').value;
+    const rawHex = it.borderColor || '#000000';
+    if (colorMode === 'bw') {
+      const bwThresh = parseInt(document.getElementById('bwThreshRange').value, 10) || 90;
+      const r = parseInt(rawHex.slice(1, 3), 16);
+      const g = parseInt(rawHex.slice(3, 5), 16);
+      const b = parseInt(rawHex.slice(5, 7), 16);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      return lum <= bwThresh ? '#000000' : '#757575';
+    }
+    return rawHex;
+  }
+
+  function syncBorderUI() {
+    const it = items.find(x => x.id === selectedId);
+    const chk = document.getElementById('selBorderChk');
+    const rng = document.getElementById('selBorderWidthRange');
+    const mRng = document.getElementById('selOuterMarginRange');
+    const shd = document.getElementById('selBorderShade');
+    const row = document.getElementById('borderControlsRow');
+    const qRow = document.getElementById('borderQuickRow');
+    if (!it || !chk) return;
+
+    chk.checked = !!it.borderOn;
+    const bwMm = it.borderMm || 1.0;
+    const omMm = it.outerMarginMm !== undefined ? it.outerMarginMm : 2.0;
+
+    rng.value = bwMm;
+    mRng.value = omMm;
+    document.getElementById('borderWidthVal').innerText = bwMm.toFixed(1);
+    document.getElementById('borderPtVal').innerText = (bwMm * 2.835).toFixed(1);
+    document.getElementById('outerMarginVal').innerText = omMm.toFixed(1);
+    shd.value = it.borderColor || '#000000';
+
+    const activeOpacity = it.borderOn ? '1' : '0.45';
+    const activePointer = it.borderOn ? 'auto' : 'none';
+    row.style.opacity = activeOpacity;
+    row.style.pointerEvents = activePointer;
+    qRow.style.opacity = activeOpacity;
+    qRow.style.pointerEvents = activePointer;
+  }
+
+  function onBorderSettingChange() {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    it.borderOn = document.getElementById('selBorderChk').checked;
+    it.borderMm = parseFloat(document.getElementById('selBorderWidthRange').value) || 1.0;
+    it.outerMarginMm = parseFloat(document.getElementById('selOuterMarginRange').value);
+    if (isNaN(it.outerMarginMm)) it.outerMarginMm = 2.0;
+    it.borderColor = document.getElementById('selBorderShade').value || '#000000';
+    syncBorderUI();
+    refreshStage();
+    renderQueue();
+  }
+
+  function setQuickBorder(mmVal) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    it.borderOn = true;
+    it.borderMm = mmVal;
+    syncBorderUI();
+    refreshStage();
+    renderQueue();
+  }
+
+  function setQuickOuterMargin(mmVal) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    it.borderOn = true;
+    it.outerMarginMm = mmVal;
+    syncBorderUI();
+    refreshStage();
+    renderQueue();
+  }
+
+  function applyBorderToAll() {
+    const sel = items.find(x => x.id === selectedId);
+    if (!sel) return;
+    const om = sel.outerMarginMm !== undefined ? sel.outerMarginMm : 2.0;
+    items.forEach(x => {
+      x.borderOn = !!sel.borderOn;
+      x.borderMm = sel.borderMm || 1.0;
+      x.outerMarginMm = om;
+      x.borderColor = sel.borderColor || '#000000';
+    });
+    refreshStage();
+    renderQueue();
+    statusText.innerText = sel.borderOn
+      ? `Sab ${items.length} images par ${sel.borderMm.toFixed(1)}mm border + ${om.toFixed(1)}mm outer margin lag gaya`
+      : `Sab ${items.length} images se border hata diya gaya`;
+  }
+
+  function syncExactInputsFromSelected() {
+    const it = items.find(x => x.id === selectedId);
+    const wInp = document.getElementById('exactWInput');
+    const hInp = document.getElementById('exactHInput');
+    const lbl = document.getElementById('selSizeLabel');
+    if (!it || !wInp || !hInp) return;
+
+    const phys = getSheetPhysicalMm();
+    const unit = document.getElementById('dimUnitSelect').value;
+    const wMm = (it.wPct / 100) * phys.wMm;
+    const hMm = (it.hPct / 100) * phys.hMm;
+    const dec = unit === 'px' ? 0 : (unit === 'mm' ? 1 : 2);
+
+    wInp.value = fromMm(wMm, unit).toFixed(dec);
+    hInp.value = fromMm(hMm, unit).toFixed(dec);
+    if (lbl) lbl.innerText = `${wInp.value} × ${hInp.value} ${unit}`;
+  }
+
+  function onExactDimInput(changedAxis) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    const lock = document.getElementById('lockRatioChk').checked;
+    if (!lock) return;
+
+    const unit = document.getElementById('dimUnitSelect').value;
+    const wInp = document.getElementById('exactWInput');
+    const hInp = document.getElementById('exactHInput');
+    const d = getEffectiveDims(it);
+    const natRatioHW = d.h / Math.max(1, d.w);
+    const dec = unit === 'px' ? 0 : (unit === 'mm' ? 1 : 2);
+
+    if (changedAxis === 'w') {
+      const wVal = parseFloat(wInp.value);
+      if (wVal > 0) {
+        const wMm = toMm(wVal, unit);
+        const hMm = wMm * natRatioHW;
+        hInp.value = fromMm(hMm, unit).toFixed(dec);
+      }
+    } else {
+      const hVal = parseFloat(hInp.value);
+      if (hVal > 0) {
+        const hMm = toMm(hVal, unit);
+        const wMm = hMm / Math.max(0.01, natRatioHW);
+        wInp.value = fromMm(wMm, unit).toFixed(dec);
+      }
+    }
+  }
+
+  function applyExactDimensions() {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    const unit = document.getElementById('dimUnitSelect').value;
+    const wVal = parseFloat(document.getElementById('exactWInput').value);
+    const hVal = parseFloat(document.getElementById('exactHInput').value);
+    if (!(wVal > 0 && hVal > 0)) return;
+
+    const phys = getSheetPhysicalMm();
+    const targetWMm = toMm(wVal, unit);
+    const targetHMm = toMm(hVal, unit);
+
+    let nwPct = (targetWMm / phys.wMm) * 100;
+    let nhPct = (targetHMm / phys.hMm) * 100;
+
+    if (nwPct > 100 || nhPct > 100) {
+      alert(`Image size (${wVal}×${hVal} ${unit}) abhi chune hue page size se badi hai! Pehle bada Page Sheet Size (jaise A4) chunein ya chhoti size dalen.`);
+      nwPct = Math.min(100, nwPct);
+      nhPct = Math.min(100, nhPct);
+    }
+
+    it.wPct = +Math.max(1, nwPct).toFixed(3);
+    it.hPct = +Math.max(1, nhPct).toFixed(3);
+    if (it.xPct + it.wPct > 100) it.xPct = Math.max(0, +(100 - it.wPct).toFixed(2));
+    if (it.yPct + it.hPct > 100) it.yPct = Math.max(0, +(100 - it.hPct).toFixed(2));
+
+    refreshStage();
+    renderQueue();
+    statusText.innerText = `Size set: ${wVal} × ${hVal} ${unit}`;
+  }
+
+  function applyQuickPreset(w, h, unit) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    document.getElementById('dimUnitSelect').value = unit;
+    document.getElementById('exactWInput').value = w;
+    document.getElementById('exactHInput').value = h;
+    applyExactDimensions();
+  }
+
+  function centerSelectedOnPage() {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    it.xPct = +Math.max(0, (100 - it.wPct) / 2).toFixed(2);
+    it.yPct = +Math.max(0, (100 - it.hPct) / 2).toFixed(2);
+    refreshStage();
+  }
+
+  function duplicateSelected() {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    const copy = {
+      ...it,
+      id: Math.random() + '_' + Date.now(),
+      xPct: Math.min(100 - it.wPct, +(it.xPct + 3).toFixed(2)),
+      yPct: Math.min(100 - it.hPct, +(it.yPct + 3).toFixed(2))
+    };
+    items.push(copy);
+    selectedId = copy.id;
+    renderAll();
+    statusText.innerText = `Duplicated "${it.name}" (${formatItemPhysicalSize(copy)})`;
+  }
+
+  function onSheetSizeChange() {
+    const sheetSize = document.getElementById('sheetSize').value;
+    document.getElementById('customSheetRow').style.display = sheetSize === 'custom_sheet' ? 'grid' : 'none';
+    if (items.length === 1 && sheetSize === 'img_exact') {
+      autoArrangeSinglePage();
+    } else {
+      refreshStage();
+      renderQueue();
+    }
+  }
+
+  function onModeChange() {
+    const mode = document.getElementById('mergeMode').value;
+    document.getElementById('bwThreshRow').style.display =
+      document.getElementById('colorMode').value === 'bw' ? 'grid' : 'none';
+
+    if (mode === 'multi_page') {
+      stageWrap.style.display = 'none';
+      multiScaleBox.style.display = items.length ? 'flex' : 'none';
+      updateMultiScaleUI();
+    } else {
+      multiScaleBox.style.display = 'none';
+      autoArrangeSinglePage();
+      stageWrap.style.display = items.length ? 'flex' : 'none';
+    }
+  }
+
+  function autoArrangeSinglePage() {
+    const mode = document.getElementById('mergeMode').value;
+    const sheetSize = document.getElementById('sheetSize').value;
+    const n = items.length;
+    if (!n) return;
+
+    if (n === 1) {
+      const it = items[0];
+      if (sheetSize === 'img_exact') {
+        it.xPct = 0;
+        it.yPct = 0;
+        it.wPct = 100;
+        it.hPct = 100;
+      } else {
+        const ratio = getItemAspectOnSheet(it);
+        let w = 60;
+        let h = w * ratio;
+        if (h > 85) {
+          h = 85;
+          w = h / Math.max(0.05, ratio);
+        }
+        it.wPct = +w.toFixed(2);
+        it.hPct = +h.toFixed(2);
+        it.xPct = +((100 - it.wPct) / 2).toFixed(2);
+        it.yPct = +((100 - it.hPct) / 2).toFixed(2);
+      }
+      refreshStage();
+      renderQueue();
+      return;
+    }
+
+    if (mode === 'single_2up') {
+      const w = 46;
+      items.forEach((it, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const h = Math.min(45, Math.max(8, +(w * getItemAspectOnSheet(it)).toFixed(2)));
+        it.xPct = col === 0 ? 2.5 : 51.5;
+        it.yPct = Math.min(98 - h, 3 + row * (h + 3));
+        it.wPct = w;
+        it.hPct = h;
+      });
+    } else if (mode === 'single_2stack') {
+      const w = 80;
+      items.forEach((it, i) => {
+        const h = Math.min(44, Math.max(8, +(w * getItemAspectOnSheet(it)).toFixed(2)));
+        it.xPct = 10;
+        it.yPct = i === 0 ? 3 : Math.min(98 - h, 50 + (i - 1) * 10);
+        it.wPct = w;
+        it.hPct = h;
+      });
+    } else if (mode === 'single_4grid') {
+      const w = 44;
+      items.forEach((it, i) => {
+        const slot = i % 4;
+        const block = Math.floor(i / 4) * 10;
+        const h = Math.min(44, Math.max(8, +(w * getItemAspectOnSheet(it)).toFixed(2)));
+        it.xPct = (slot % 2 === 0) ? 3.5 : 52.5;
+        it.yPct = Math.min(98 - h, (slot < 2 ? 3.5 : 50) + block);
+        it.wPct = w;
+        it.hPct = h;
+      });
+    } else {
+      const cols = Math.min(3, Math.max(2, Math.ceil(Math.sqrt(n))));
+      const w = Math.min(42, Math.floor(88 / cols));
+      let curX = 3, curY = 3, rowMaxH = 0;
+      items.forEach(it => {
+        const h = Math.min(44, Math.max(8, +(w * getItemAspectOnSheet(it)).toFixed(2)));
+        if (curX + w > 98) {
+          curX = 3;
+          curY = Math.min(96 - h, curY + rowMaxH + 3);
+          rowMaxH = 0;
+        }
+        it.xPct = +curX.toFixed(2);
+        it.yPct = +curY.toFixed(2);
+        it.wPct = w;
+        it.hPct = h;
+        curX += w + 3;
+        rowMaxH = Math.max(rowMaxH, h);
+      });
+    }
+    refreshStage();
+    renderQueue();
+  }
+
+  function loadImgMeta(url) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => res({ w: img.naturalWidth || 800, h: img.naturalHeight || 1000 });
+      img.onerror = () => res({ w: 800, h: 1000 });
+      img.src = url;
+    });
+  }
+
+  imgInput.addEventListener('change', async e => {
+    const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Loading images...';
+
+    for (const f of files) {
+      const url = URL.createObjectURL(f);
+      const meta = await loadImgMeta(url);
+      items.push({
+        id: Math.random() + '_' + Date.now(),
+        file: f,
+        name: f.name,
+        size: f.size,
+        url,
+        rotation: 0,
+        xPct: 5,
+        yPct: 5,
+        wPct: 40,
+        hPct: 30,
+        natW: meta.w,
+        natH: meta.h,
+        pageScalePct: 100,
+        borderOn: false,
+        borderMm: 1.0,
+        outerMarginMm: 2.0,
+        borderColor: '#000000'
+      });
+    }
+
+    if (!selectedId && items.length) selectedId = items[0].id;
+    imgInput.value = '';
+    autoArrangeSinglePage();
+    renderAll();
+    statusText.innerText = `${items.length} image(s) ready — border lagane par bahar safed outer margin bhi set kar sakte hain`;
+  });
+
+  function renderQueue() {
+    queueStrip.innerHTML = '';
+    let totalBytes = 0;
+
+    items.forEach((it, idx) => {
+      totalBytes += it.size;
+      const chip = document.createElement('div');
+      chip.className = 'q-chip' + (it.id === selectedId ? ' active' : '');
+      chip.onclick = () => {
+        selectedId = it.id;
+        refreshStage();
+        updateMultiScaleUI();
+        renderQueue();
+      };
+      const bBadge = it.borderOn ? ` • ▣ ${it.borderMm.toFixed(1)}mm` : '';
+      chip.innerHTML = `
+        <img src="${it.url}" class="q-thumb" style="transform: rotate(${it.rotation}deg);" alt="" />
+        <div class="q-name" title="${it.name}">${idx + 1}. ${it.name}</div>
+        <div class="q-dim-badge">${formatItemPhysicalSize(it)}${bBadge}</div>
+        <div class="q-btns">
+          <button type="button" onclick="event.stopPropagation(); moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>◀</button>
+          <button type="button" onclick="event.stopPropagation(); moveItem(${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''}>▶</button>
+          <button type="button" onclick="event.stopPropagation(); rotateItem(${idx})">↻</button>
+          <button type="button" class="del" onclick="event.stopPropagation(); removeItem(${idx})">✖</button>
+        </div>
+      `;
+      queueStrip.appendChild(chip);
+    });
+
+    document.getElementById('infoText').innerText = `${items.length} Image(s) • ${formatBytes(totalBytes)}`;
+    generateBtn.disabled = items.length === 0;
+    document.getElementById('sortBtn').disabled = items.length < 2;
+    document.getElementById('clearBtn').disabled = items.length === 0;
+  }
+
+  window.moveItem = (idx, dir) => {
+    const ni = idx + dir;
+    if (ni < 0 || ni >= items.length) return;
+    const tmp = items[idx];
+    items[idx] = items[ni];
+    items[ni] = tmp;
+    refreshStage();
+    renderQueue();
+  };
+
+  window.rotateItem = (idx) => {
+    items[idx].rotation = (items[idx].rotation + 90) % 360;
+    const it = items[idx];
+    if (items.length === 1 && document.getElementById('sheetSize').value === 'img_exact') {
+      autoArrangeSinglePage();
+    } else if (document.getElementById('lockRatioChk').checked) {
+      const ratio = getItemAspectOnSheet(it);
+      let nh = it.wPct * ratio;
+      let nw = it.wPct;
+      if (it.yPct + nh > 100) {
+        nh = 100 - it.yPct;
+        nw = Math.max(2, nh / Math.max(0.05, ratio));
+      }
+      it.wPct = +nw.toFixed(2);
+      it.hPct = +Math.max(2, nh).toFixed(2);
+      refreshStage();
+    } else {
+      refreshStage();
+    }
+    renderQueue();
+  };
+
+  function rotateSelected() {
+    const idx = items.findIndex(x => x.id === selectedId);
+    if (idx !== -1) rotateItem(idx);
+  }
+
+  function fitSelectedFull() {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    if (items.length === 1 && document.getElementById('sheetSize').value === 'img_exact') {
+      it.xPct = 0; it.yPct = 0; it.wPct = 100; it.hPct = 100;
+    } else {
+      const ratio = getItemAspectOnSheet(it);
+      let w = 100, h = w * ratio;
+      if (h > 100) { h = 100; w = h / Math.max(0.05, ratio); }
+      it.wPct = +w.toFixed(2);
+      it.hPct = +h.toFixed(2);
+      it.xPct = +((100 - it.wPct) / 2).toFixed(2);
+      it.yPct = +((100 - it.hPct) / 2).toFixed(2);
+    }
+    refreshStage();
+    renderQueue();
+  }
+
+  window.removeItem = (idx) => {
+    const it = items[idx];
+    const hasOthersWithSameUrl = items.some((x, i) => i !== idx && x.url === it.url);
+    if (!hasOthersWithSameUrl) URL.revokeObjectURL(it.url);
+    const removedId = it.id;
+    items.splice(idx, 1);
+    if (selectedId === removedId) selectedId = items.length ? items[0].id : null;
+    renderAll();
+  };
+
+  function sortImages() {
+    items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    autoArrangeSinglePage();
+    renderAll();
+  }
+
+  function clearImages() {
+    const urls = new Set(items.map(it => it.url));
+    urls.forEach(u => URL.revokeObjectURL(u));
+    items = [];
+    selectedId = null;
+    downloadBtn.style.display = 'none';
+    renderAll();
+    statusText.innerText = 'Cleared all images';
+  }
+
+  function updateMultiScaleUI() {
+    const mode = document.getElementById('mergeMode').value;
+    if (mode !== 'multi_page' || !items.length) {
+      multiScaleBox.style.display = 'none';
+      return;
+    }
+    multiScaleBox.style.display = 'flex';
+    const sel = items.find(x => x.id === selectedId) || items[0];
+    if (sel) {
+      selectedId = sel.id;
+      document.getElementById('multiSelName').innerText = sel.name;
+      document.getElementById('multiScaleVal').innerText = sel.pageScalePct;
+      document.getElementById('multiScaleSlider').value = sel.pageScalePct;
+    }
+  }
+
+  function setMultiScale(val) {
+    const v = Math.max(15, Math.min(100, parseInt(val, 10) || 100));
+    const sel = items.find(x => x.id === selectedId);
+    if (!sel) return;
+    sel.pageScalePct = v;
+    updateMultiScaleUI();
+  }
+
+  function adjustMultiScale(delta) {
+    const sel = items.find(x => x.id === selectedId);
+    if (!sel) return;
+    setMultiScale(sel.pageScalePct + delta);
+  }
+
+  function setSelectedWidthPct(val) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    const lock = document.getElementById('lockRatioChk').checked;
+    let nw = Math.max(2, Math.min(100 - it.xPct, parseFloat(val) || 20));
+    let nh = it.hPct;
+    if (lock) {
+      const ratio = getItemAspectOnSheet(it);
+      nh = nw * ratio;
+      if (it.yPct + nh > 100) {
+        nh = 100 - it.yPct;
+        nw = Math.max(2, nh / Math.max(0.05, ratio));
+      }
+    }
+    it.wPct = +nw.toFixed(2);
+    it.hPct = +Math.max(2, Math.min(100 - it.yPct, nh)).toFixed(2);
+    refreshStage();
+    renderQueue();
+  }
+
+  function scaleSelected(deltaW) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    setSelectedWidthPct(it.wPct + deltaW);
+  }
+
+  function getPreviewDataUrl(item) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const swap = item.rotation === 90 || item.rotation === 270;
+        const maxSide = 650;
+        const rawW = swap ? img.naturalHeight : img.naturalWidth;
+        const rawH = swap ? img.naturalWidth : img.naturalHeight;
+        const scale = Math.min(1, maxSide / Math.max(rawW, rawH));
+        const cw = Math.max(1, Math.round(rawW * scale));
+        const ch = Math.max(1, Math.round(rawH * scale));
+
+        const c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+
+        const colorMode = document.getElementById('colorMode').value;
+        const contrast = parseInt(document.getElementById('contrastRange').value, 10) || 100;
+        const bwThresh = parseInt(document.getElementById('bwThreshRange').value, 10) || 90;
+
+        ctx.save();
+        if (colorMode === 'gray' || colorMode === 'bw') {
+          ctx.filter = `grayscale(100%) contrast(${contrast}%)`;
+        } else {
+          ctx.filter = `contrast(${contrast}%)`;
+        }
+
+        ctx.translate(cw / 2, ch / 2);
+        ctx.rotate((item.rotation * Math.PI) / 180);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+
+        if (colorMode === 'bw') {
+          const id = ctx.getImageData(0, 0, cw, ch);
+          const d = id.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const v = lum < bwThresh ? 0 : 255;
+            d[i] = d[i + 1] = d[i + 2] = v;
+          }
+          ctx.putImageData(id, 0, 0);
+        }
+        resolve(c.toDataURL('image/png'));
+      };
+      img.onerror = () => resolve(item.url);
+      img.src = item.url;
+    });
+  }
+
+  async function refreshStage() {
+    const mode = document.getElementById('mergeMode').value;
+    const colorMode = document.getElementById('colorMode').value;
+    document.getElementById('bwThreshRow').style.display = colorMode === 'bw' ? 'grid' : 'none';
+
+    if (mode === 'multi_page' || !items.length) {
+      stageWrap.style.display = 'none';
+      updateMultiScaleUI();
+      return;
+    }
+
+    multiScaleBox.style.display = 'none';
+    stageWrap.style.display = 'flex';
+
+    const phys = getSheetPhysicalMm();
+    const sheetWH = phys.wMm / Math.max(0.1, phys.hMm);
+    sheetBox.style.aspectRatio = `${sheetWH} / 1`;
+    sheetBox.style.maxWidth = sheetWH >= 1 ? '640px' : '460px';
+
+    const selObj = items.find(x => x.id === selectedId) || items[0];
+    if (selObj) selectedId = selObj.id;
+
+    document.getElementById('selImgLabel').innerText = selObj ? selObj.name : 'None';
+    if (selObj) document.getElementById('selWidthSlider').value = Math.round(selObj.wPct);
+    syncExactInputsFromSelected();
+    syncBorderUI();
+
+    const previews = await Promise.all(items.map(it => getPreviewDataUrl(it)));
+    sheetBox.innerHTML = '';
+
+    const boxRect = sheetBox.getBoundingClientRect();
+    const stageWidthPx = boxRect.width || 460;
+
+    items.forEach((it, idx) => {
+      const node = document.createElement('div');
+      node.className = 'placed-img-node' + (it.id === selectedId ? ' selected' : '');
+      node.style.left = `${it.xPct}%`;
+      node.style.top = `${it.yPct}%`;
+      node.style.width = `${it.wPct}%`;
+      node.style.height = `${it.hPct}%`;
+
+      let nodePadStyle = '';
+      let imgBorderStyle = '';
+      if (it.borderOn) {
+        const bwMm = it.borderMm || 1.0;
+        const omMm = it.outerMarginMm !== undefined ? it.outerMarginMm : 2.0;
+        const previewBorderPx = Math.max(1, (bwMm / phys.wMm) * stageWidthPx);
+        const previewMarginPx = Math.max(0, (omMm / phys.wMm) * stageWidthPx);
+        const bCol = getResolvedBorderColor(it);
+        nodePadStyle = `padding: ${previewMarginPx.toFixed(2)}px;`;
+        imgBorderStyle = `border: ${previewBorderPx.toFixed(2)}px solid ${bCol};`;
+      }
+      node.style.cssText += nodePadStyle;
+
+      node.innerHTML = `
+        <img src="${previews[idx]}" style="${imgBorderStyle}" alt="" />
+        <span class="node-tag">#${idx + 1} (${formatItemPhysicalSize(it)})</span>
+        <div class="resize-handle rh-nw" data-corner="nw"></div>
+        <div class="resize-handle rh-ne" data-corner="ne"></div>
+        <div class="resize-handle rh-sw" data-corner="sw"></div>
+        <div class="resize-handle rh-se" data-corner="se"></div>
+      `;
+
+      node.addEventListener('pointerdown', e => {
+        if (e.target.classList.contains('resize-handle')) return;
+        e.stopPropagation();
+        if (selectedId !== it.id) {
+          selectedId = it.id;
+          refreshStage();
+          renderQueue();
+          return;
+        }
+        node.setPointerCapture(e.pointerId);
+
+        const rect = sheetBox.getBoundingClientRect();
+        const startX = e.clientX, startY = e.clientY;
+        const origX = it.xPct, origY = it.yPct;
+
+        const onMove = mv => {
+          const dx = ((mv.clientX - startX) / rect.width) * 100;
+          const dy = ((mv.clientY - startY) / rect.height) * 100;
+          it.xPct = Math.max(0, Math.min(100 - it.wPct, +(origX + dx).toFixed(2)));
+          it.yPct = Math.max(0, Math.min(100 - it.hPct, +(origY + dy).toFixed(2)));
+          node.style.left = `${it.xPct}%`;
+          node.style.top = `${it.yPct}%`;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      node.querySelectorAll('.resize-handle').forEach(handle => {
+        handle.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+          e.preventDefault();
+          selectedId = it.id;
+          handle.setPointerCapture(e.pointerId);
+
+          const corner = handle.dataset.corner;
+          const rect = sheetBox.getBoundingClientRect();
+          const startX = e.clientX, startY = e.clientY;
+          const origX = it.xPct, origY = it.yPct, origW = it.wPct, origH = it.hPct;
+          const rightEdge = origX + origW;
+          const bottomEdge = origY + origH;
+          const lock = document.getElementById('lockRatioChk').checked;
+          const ratio = getItemAspectOnSheet(it);
+
+          const onMove = mv => {
+            const dx = ((mv.clientX - startX) / rect.width) * 100;
+            const dy = ((mv.clientY - startY) / rect.height) * 100;
+
+            let nx = origX, ny = origY, nw = origW, nh = origH;
+
+            if (corner === 'se') {
+              nw = Math.max(2, Math.min(100 - origX, origW + dx));
+              nh = lock ? nw * ratio : Math.max(2, Math.min(100 - origY, origH + dy));
+              if (lock && origY + nh > 100) {
+                nh = 100 - origY;
+                nw = Math.max(2, nh / Math.max(0.05, ratio));
+              }
+            } else if (corner === 'sw') {
+              nw = Math.max(2, Math.min(rightEdge, origW - dx));
+              nx = rightEdge - nw;
+              nh = lock ? nw * ratio : Math.max(2, Math.min(100 - origY, origH + dy));
+              if (lock && origY + nh > 100) {
+                nh = 100 - origY;
+                nw = Math.max(2, nh / Math.max(0.05, ratio));
+                nx = rightEdge - nw;
+              }
+            } else if (corner === 'ne') {
+              nw = Math.max(2, Math.min(100 - origX, origW + dx));
+              nh = lock ? nw * ratio : Math.max(2, Math.min(bottomEdge, origH - dy));
+              if (lock && bottomEdge - nh < 0) {
+                nh = bottomEdge;
+                nw = Math.max(2, nh / Math.max(0.05, ratio));
+              }
+              ny = bottomEdge - nh;
+            } else if (corner === 'nw') {
+              nw = Math.max(2, Math.min(rightEdge, origW - dx));
+              nh = lock ? nw * ratio : Math.max(2, Math.min(bottomEdge, origH - dy));
+              if (lock && bottomEdge - nh < 0) {
+                nh = bottomEdge;
+                nw = Math.max(2, nh / Math.max(0.05, ratio));
+              }
+              nx = rightEdge - nw;
+              ny = bottomEdge - nh;
+            }
+
+            it.xPct = +Math.max(0, nx).toFixed(2);
+            it.yPct = +Math.max(0, ny).toFixed(2);
+            it.wPct = +Math.max(2, nw).toFixed(2);
+            it.hPct = +Math.max(2, nh).toFixed(2);
+
+            node.style.left = `${it.xPct}%`;
+            node.style.top = `${it.yPct}%`;
+            node.style.width = `${it.wPct}%`;
+            node.style.height = `${it.hPct}%`;
+            const tag = node.querySelector('.node-tag');
+            if (tag) tag.innerText = `#${idx + 1} (${formatItemPhysicalSize(it)})`;
+            document.getElementById('selWidthSlider').value = Math.round(it.wPct);
+            syncExactInputsFromSelected();
+          };
+
+          const onUp = () => {
+            renderQueue();
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
+
+      sheetBox.appendChild(node);
+    });
+  }
+
+  function nudgeSelected(dx, dy) {
+    const it = items.find(x => x.id === selectedId);
+    if (!it) return;
+    it.xPct = Math.max(0, Math.min(100 - it.wPct, +(it.xPct + dx).toFixed(2)));
+    it.yPct = Math.max(0, Math.min(100 - it.hPct, +(it.yPct + dy).toFixed(2)));
+    refreshStage();
+  }
+
+  function renderAll() {
+    renderQueue();
+    refreshStage();
+  }
+
+  function loadHtmlImage(url) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = url;
+    });
+  }
+
+  async function renderEnhancedCanvas(item, hdScale) {
+    const img = await loadHtmlImage(item.url);
+    const swap = item.rotation === 90 || item.rotation === 270;
+    const baseW = swap ? img.naturalHeight : img.naturalWidth;
+    const baseH = swap ? img.naturalWidth : img.naturalHeight;
+
+    const cw = Math.max(1, Math.round(baseW * hdScale));
+    const ch = Math.max(1, Math.round(baseH * hdScale));
+
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+
+    const colorMode = document.getElementById('colorMode').value;
+    const contrast = parseInt(document.getElementById('contrastRange').value, 10) || 100;
+    const bwThresh = parseInt(document.getElementById('bwThreshRange').value, 10) || 90;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (colorMode === 'gray' || colorMode === 'bw') {
+      ctx.filter = `grayscale(100%) contrast(${contrast}%)`;
+    } else {
+      ctx.filter = `contrast(${contrast}%)`;
+    }
+
+    ctx.translate(cw / 2, ch / 2);
+    ctx.rotate((item.rotation * Math.PI) / 180);
+    const drawW = img.naturalWidth * hdScale;
+    const drawH = img.naturalHeight * hdScale;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    if (colorMode === 'bw') {
+      const id = ctx.getImageData(0, 0, cw, ch);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = lum < bwThresh ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(id, 0, 0);
+    }
+
+    return c;
+  }
+
+  function getSheetDimensionsPt(hdScale) {
+    const phys = getSheetPhysicalMm();
+    if (phys.isExactImg) {
+      return {
+        w: phys.natW * 0.75,
+        h: phys.natH * 0.75,
+        wMm: phys.wMm,
+        hMm: phys.hMm,
+        isExact: true,
+        pxW: Math.round(phys.natW * hdScale),
+        pxH: Math.round(phys.natH * hdScale)
+      };
+    }
+    const mmToPt = 72 / 25.4;
+    return {
+      w: phys.wMm * mmToPt,
+      h: phys.hMm * mmToPt,
+      wMm: phys.wMm,
+      hMm: phys.hMm,
+      isExact: false
+    };
+  }
+
+  async function generateOutput() {
+    if (!items.length) return;
+    generateBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+
+    const mode = document.getElementById('mergeMode').value;
+    const sheetSize = document.getElementById('sheetSize').value;
+    const hdScale = parseFloat(document.getElementById('hdScaleRange').value) || 1.5;
+    const outFormat = document.getElementById('outFormatMain').value;
+
+    try {
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+
+      if (mode === 'multi_page') {
+        const { PDFDocument } = PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        const dim = getSheetDimensionsPt(hdScale);
+
+        for (let i = 0; i < items.length; i++) {
+          statusText.innerText = `Rendering HD Page ${i + 1} / ${items.length}...`;
+          const it = items[i];
+          const rawC = await renderEnhancedCanvas(it, hdScale);
+          let finalC = rawC;
+
+          if (it.borderOn) {
+            const bwMm = it.borderMm || 1.0;
+            const omMm = it.outerMarginMm !== undefined ? it.outerMarginMm : 2.0;
+            const bwPx = Math.max(2, Math.round((bwMm / dim.wMm) * rawC.width));
+            const marginPx = Math.max(0, Math.round((omMm / dim.wMm) * rawC.width));
+
+            const framed = document.createElement('canvas');
+            framed.width = rawC.width + 2 * (marginPx + bwPx);
+            framed.height = rawC.height + 2 * (marginPx + bwPx);
+            const fctx = framed.getContext('2d');
+            fctx.fillStyle = '#ffffff';
+            fctx.fillRect(0, 0, framed.width, framed.height);
+            fctx.drawImage(rawC, marginPx + bwPx, marginPx + bwPx);
+            fctx.strokeStyle = getResolvedBorderColor(it);
+            fctx.lineWidth = bwPx;
+            fctx.strokeRect(
+              marginPx + bwPx / 2,
+              marginPx + bwPx / 2,
+              rawC.width + bwPx,
+              rawC.height + bwPx
+            );
+            finalC = framed;
+          }
+
+          const pngBytes = new Uint8Array(await (await fetch(finalC.toDataURL('image/png'))).arrayBuffer());
+          const emb = await pdfDoc.embedPng(pngBytes);
+
+          let pgW = emb.width * 0.75, pgH = emb.height * 0.75;
+          if (sheetSize !== 'img_exact') {
+            pgW = dim.w;
+            pgH = dim.h;
+          }
+
+          const page = pdfDoc.addPage([pgW, pgH]);
+          const userScale = (it.pageScalePct || 100) / 100;
+          const sc = Math.min(pgW / emb.width, pgH / emb.height) * userScale;
+          const dw = emb.width * sc;
+          const dh = emb.height * sc;
+          page.drawImage(emb, { x: (pgW - dw) / 2, y: (pgH - dh) / 2, width: dw, height: dh });
+        }
+
+        const outBytes = await pdfDoc.save({ useObjectStreams: true });
+        resultUrl = URL.createObjectURL(new Blob([outBytes], { type: 'application/pdf' }));
+        let fn = (document.getElementById('outName').value || 'Merged_Images_HD.pdf').trim();
+        if (!fn.toLowerCase().endsWith('.pdf')) fn += '.pdf';
+        resultFilename = fn;
+        statusText.innerText = `Done! ${pdfDoc.getPageCount()} pages (${formatBytes(outBytes.byteLength)})`;
+        downloadBtn.style.display = 'block';
+      } else {
+        const dim = getSheetDimensionsPt(hdScale);
+        const sheetCanvas = document.createElement('canvas');
+        if (dim.isExact) {
+          sheetCanvas.width = dim.pxW;
+          sheetCanvas.height = dim.pxH;
+        } else {
+          const dpiScale = (200 * hdScale) / 72;
+          sheetCanvas.width = Math.round(dim.w * dpiScale);
+          sheetCanvas.height = Math.round(dim.h * dpiScale);
+        }
+
+        const sctx = sheetCanvas.getContext('2d');
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+
+        for (let i = 0; i < items.length; i++) {
+          statusText.innerText = `Placing image ${i + 1} / ${items.length} (${formatItemPhysicalSize(items[i])})...`;
+          const it = items[i];
+          const ic = await renderEnhancedCanvas(it, hdScale);
+          const dx = (it.xPct / 100) * sheetCanvas.width;
+          const dy = (it.yPct / 100) * sheetCanvas.height;
+          const dw = (it.wPct / 100) * sheetCanvas.width;
+          const dh = (it.hPct / 100) * sheetCanvas.height;
+
+          if (it.borderOn) {
+            const bwMm = it.borderMm || 1.0;
+            const omMm = it.outerMarginMm !== undefined ? it.outerMarginMm : 2.0;
+            const bwPx = Math.max(1.5, (bwMm / dim.wMm) * sheetCanvas.width);
+            const marginPx = Math.max(0, (omMm / dim.wMm) * sheetCanvas.width);
+
+            // Outer white margin box
+            sctx.fillStyle = '#ffffff';
+            sctx.fillRect(dx, dy, dw, dh);
+
+            // Inner image area inside outer margin & border
+            const inset = marginPx + bwPx;
+            const innerW = Math.max(2, dw - 2 * inset);
+            const innerH = Math.max(2, dh - 2 * inset);
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
+            sctx.drawImage(ic, dx + inset, dy + inset, innerW, innerH);
+
+            // Crisp border around image, leaving outer white margin outside
+            sctx.save();
+            sctx.strokeStyle = getResolvedBorderColor(it);
+            sctx.lineWidth = bwPx;
+            sctx.strokeRect(
+              dx + marginPx + bwPx / 2,
+              dy + marginPx + bwPx / 2,
+              Math.max(1, dw - 2 * marginPx - bwPx),
+              Math.max(1, dh - 2 * marginPx - bwPx)
+            );
+            sctx.restore();
+          } else {
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
+            sctx.drawImage(ic, dx, dy, dw, dh);
+          }
+        }
+
+        if (outFormat === 'png_sheet') {
+          const blob = await new Promise(r => sheetCanvas.toBlob(r, 'image/png'));
+          resultUrl = URL.createObjectURL(blob);
+          let fn = (document.getElementById('outName').value || 'Merged_Single_Page.png').trim();
+          if (!fn.toLowerCase().endsWith('.png')) fn = fn.replace(/\.pdf$/i, '') + '.png';
+          resultFilename = fn;
+          statusText.innerText = `Done! HD PNG (${sheetCanvas.width}×${sheetCanvas.height}px • ${formatBytes(blob.size)})`;
+        } else {
+          const { PDFDocument } = PDFLib;
+          const pdfDoc = await PDFDocument.create();
+          const pngBytes = new Uint8Array(await (await fetch(sheetCanvas.toDataURL('image/png'))).arrayBuffer());
+          const emb = await pdfDoc.embedPng(pngBytes);
+          const page = pdfDoc.addPage([dim.w, dim.h]);
+          page.drawImage(emb, { x: 0, y: 0, width: dim.w, height: dim.h });
+
+          const outBytes = await pdfDoc.save({ useObjectStreams: true });
+          resultUrl = URL.createObjectURL(new Blob([outBytes], { type: 'application/pdf' }));
+          let fn = (document.getElementById('outName').value || 'Merged_Images_HD.pdf').trim();
+          if (!fn.toLowerCase().endsWith('.pdf')) fn += '.pdf';
+          resultFilename = fn;
+          statusText.innerText = `Done! Exact Size Print PDF (${formatBytes(outBytes.byteLength)})`;
+        }
+        downloadBtn.style.display = 'block';
+      }
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      generateBtn.disabled = false;
+    }
+  }
+
+  function downloadResult() {
+    if (!resultUrl) return;
+    const a = document.createElement('a');
+    a.href = resultUrl;
+    a.download = resultFilename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🛠️ PDF Page Editor Studio (Zero-Bloat Base-Clone Engine)</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0; background: #12151b; color: #e4e7ec;
+      display: flex; flex-direction: column; min-height: 100vh;
+    }
+
+    header {
+      background: #0d1015; padding: 10px 12px; border-bottom: 1px solid #262d38;
+      display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 50;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    h1 { margin: 0; font-size: 16px; color: #4fc3f7; display: flex; align-items: center; gap: 6px; }
+
+    input[type="file"] {
+      background: #1b2029; color: #fff; border: 1px solid #4fc3f7; padding: 5px 8px;
+      border-radius: 6px; font-size: 12px; max-width: 220px; cursor: pointer;
+    }
+
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: #232a35; color: #fff; border: 1px solid #384252; padding: 7px 11px;
+      border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    button:hover:not(:disabled) { background: #313b4b; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button.primary { background: #0288d1; border-color: #039be5; }
+    button.accent { background: #00838f; border-color: #00acc1; }
+    button.warn { background: #ef6c00; border-color: #ff9800; }
+    button.success { background: #2e7d32; border-color: #43a047; }
+    button.danger { background: #c62828; border-color: #e53935; }
+    button.undo-btn { background: #4527a0; border-color: #673ab7; }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .status-bar {
+      background: #181d25; padding: 6px 12px; font-size: 12px; color: #9aa5b1;
+      border-bottom: 1px solid #262d38; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .doc-size-bar {
+      width: 100%; max-width: 720px; background: #1b2029; border: 1px solid #2c3442;
+      border-radius: 10px; padding: 9px 12px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .doc-size-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd2d9; }
+    .doc-size-item label { font-weight: 600; color: #9aa5b1; }
+    .doc-size-item select {
+      background: #12151b; color: #fff; border: 1px solid #384252;
+      padding: 6px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    }
+
+    .workspace {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: space-between; padding: 12px; gap: 10px;
+    }
+
+    .page-info-strip {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
+      background: #1b2029; border: 1px solid #2c3442; padding: 7px 12px; border-radius: 8px;
+      width: 100%; max-width: 720px;
+    }
+    .badge {
+      background: #0d1015; color: #4fc3f7; padding: 4px 9px; border-radius: 5px;
+      font-size: 12px; font-weight: bold; border: 1px solid #384252;
+    }
+    .badge.type-tag { color: #ffd54f; border-color: #ffb300; }
+    .badge.crop-tag { color: #00e676; border-color: #00e676; display: none; }
+
+    .viewer-box {
+      flex: 1; width: 100%; max-width: 720px; min-height: 340px;
+      background: #181d25; border: 1px solid #2c3442; border-radius: 10px;
+      display: flex; justify-content: center; align-items: center;
+      padding: 12px; position: relative; overflow: auto;
+    }
+    .viewer-box canvas {
+      max-width: 100%; max-height: 60vh; height: auto; width: auto;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.65); background: #fff; border-radius: 2px;
+    }
+    .empty-msg { color: #7b8794; font-size: 14px; text-align: center; padding: 20px; }
+
+    .bottom-nav {
+      width: 100%; max-width: 720px; background: #1b2029; border: 1px solid #2c3442;
+      border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .nav-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    }
+    .jump-group { display: flex; align-items: center; gap: 5px; }
+    .jump-group input {
+      width: 74px; background: #12151b; border: 1px solid #4fc3f7; color: #fff;
+      padding: 6px; border-radius: 6px; font-size: 13px; text-align: center; font-weight: bold;
+    }
+    .page-actions-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    @media (max-width: 480px) {
+      .page-actions-row { grid-template-columns: repeat(2, 1fr); }
+      .viewer-box { min-height: 280px; padding: 8px; }
+      .viewer-box canvas { max-height: 52vh; }
+    }
+
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      justify-content: center; align-items: center; z-index: 100; padding: 12px;
+    }
+    .modal-box {
+      background: #1b2029; border: 1px solid #4fc3f7; border-radius: 12px;
+      padding: 15px; width: 100%; max-width: 520px; max-height: 94vh;
+      display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    }
+    .modal-box h3 { margin: 0; font-size: 16px; color: #4fc3f7; }
+
+    .crop-stage {
+      position: relative; margin: auto; background: #fff; touch-action: none;
+      user-select: none; max-width: 100%;
+    }
+    .crop-stage canvas { display: block; max-width: 100%; max-height: 46vh; height: auto; }
+    .crop-box {
+      position: absolute; border: 2px solid #00e676; background: rgba(0, 230, 118, 0.2);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); pointer-events: none;
+    }
+
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: #12151b; padding: 10px; border-radius: 8px; border: 1px solid #2c3442;
+    }
+    @media (max-width: 440px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 11px; color: #9aa5b1; }
+    .form-group select, .form-group input {
+      width: 100%; background: #1b2029; border: 1px solid #384252; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+
+    .modal-footer { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 4px; }
+    .modal-footer button { flex: 1; padding: 9px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="top-bar">
+    <h1>🛠️ PDF Page Editor Studio</h1>
+    <input type="file" id="mainPdfInput" accept="application/pdf,.pdf" />
+  </div>
+  <div class="toolbar">
+    <button id="undoBtn" class="undo-btn" disabled>↩️ Undo</button>
+    <button id="redoBtn" class="undo-btn" disabled>↪️ Redo</button>
+    <button id="insertPdfBtn" class="primary" disabled>➕ Insert PDF</button>
+    <button id="insertImageBtn" class="accent" disabled>🖼️ + Image</button>
+    <button id="insertBlankBtn" disabled>📄 + Blank</button>
+    <button id="topCropBtn" class="warn" disabled>✂️ Crop</button>
+    <button id="bulkDelBtn" class="danger" disabled>🗑️ Delete Pages</button>
+    <button id="rotateAllBtn" disabled>↻ Rot All</button>
+    <button id="savePdfBtn" class="success" disabled>💾 Save PDF</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <span id="statusText">PDF file select karein (Base-Clone Size-Safe Engine)</span>
+  <span id="pageCountText">Total Pages: 0</span>
+</div>
+
+<div class="workspace">
+  <div class="doc-size-bar" id="docSizeBar" style="display:none;">
+    <div class="doc-size-item">
+      <label for="docPageSize">📄 Output Size:</label>
+      <select id="docPageSize">
+        <option value="auto">Current Document Size (Auto — Zero Bloat)</option>
+        <option value="A4">A4 (210 × 297 mm)</option>
+        <option value="Letter">Letter (8.5 × 11 in)</option>
+        <option value="A5">A5 (148 × 210 mm)</option>
+      </select>
+    </div>
+    <div class="doc-size-item" id="marginModeWrap" style="display:none;">
+      <label for="docMarginMode">📐 Fit Mode:</label>
+      <select id="docMarginMode">
+        <option value="margin">With Margin (Safed Margin Ke Saath)</option>
+        <option value="nomargin">Without Margin (Full Fit / Bina Margin)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="page-info-strip" id="pageInfoStrip" style="display:none;">
+    <span class="badge" id="currentPageBadge">Page 1 of 1 (Odd)</span>
+    <span class="badge type-tag" id="typeBadge">📄 PDF</span>
+    <span class="badge" id="rotBadge">Rot: 0°</span>
+    <span class="badge crop-tag" id="cropBadge">✂️ Cropped</span>
+  </div>
+
+  <div class="viewer-box" id="viewerBox">
+    <div class="empty-msg" id="emptyMsg">Upar se PDF file choose karein. Insert ya delete karne par bhi original PDF ka size nahi badhega.</div>
+    <canvas id="mainCanvas" style="display:none;"></canvas>
+  </div>
+
+  <div class="bottom-nav" id="bottomNav" style="display:none;">
+    <div class="nav-row">
+      <button type="button" id="firstBtn">⏮ First</button>
+      <button type="button" id="prevBtn" class="primary">◀ Prev</button>
+
+      <div class="jump-group">
+        <input type="number" id="jumpInput" min="1" value="1" />
+        <button type="button" id="jumpBtn">Go</button>
+      </div>
+
+      <button type="button" id="nextBtn" class="primary">Next ▶</button>
+      <button type="button" id="lastBtn">Last ⏭</button>
+    </div>
+
+    <div class="page-actions-row">
+      <button type="button" id="curRotBtn">↻ Rotate Page</button>
+      <button type="button" id="curCropBtn" class="warn">✂️ Crop Page</button>
+      <button type="button" id="moveLeftBtn">⬅️ Move Back</button>
+      <button type="button" id="curDelBtn" class="danger">🗑️ Delete This</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="insertFileInput" accept="application/pdf,.pdf" hidden />
+<input type="file" id="insertImageInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
+
+<!-- Visual Crop Modal -->
+<div class="modal" id="cropModal">
+  <div class="modal-box">
+    <h3>✂️ Crop View — Page #<span id="cropPgNumLabel">1</span></h3>
+    <div class="crop-stage" id="cropStage">
+      <canvas id="cropCanvas"></canvas>
+      <div class="crop-box" id="cropRectDiv" style="display:none;"></div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Apply Crop To:</label>
+        <select id="cropTargetMode">
+          <option value="single">This Page Only</option>
+          <option value="odd">Odd Pages (1, 3, 5, 7...)</option>
+          <option value="even">Even Pages (2, 4, 6, 8...)</option>
+          <option value="all">All Pages</option>
+          <option value="custom">Page Range (e.g. 1-10, 15)</option>
+        </select>
+      </div>
+      <div class="form-group" id="cropCustomWrap" style="display:none;">
+        <label>Page Numbers / Range:</label>
+        <input type="text" id="cropCustomRange" placeholder="e.g. 1-5, 8, 12" />
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" onclick="closeCropModal()">Cancel</button>
+      <button type="button" class="danger" onclick="clearCropSelected()">Clear Crop</button>
+      <button type="button" class="success" onclick="applyCropSelection()">Apply Crop</button>
+    </div>
+  </div>
+</div>
+
+<!-- Smart Insert Modal -->
+<div class="modal" id="insertModal">
+  <div class="modal-box" style="max-width:400px;">
+    <h3>➕ Insert Pages</h3>
+    <p id="insertDesc" style="margin:0; font-size:13px; color:#cbd2d9;"></p>
+
+    <div class="form-group">
+      <label>Kahan Insert Karna Hai?</label>
+      <select id="insertPosMode">
+        <option value="end">End of Document (Sabse Aakhir Mein)</option>
+        <option value="beginning">Beginning of Document (Sabse Shuru Mein)</option>
+        <option value="after">After Specific Page Number (Page ke Baad)</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="insertAfterWrap" style="display:none;">
+      <label id="insertAfterLabel">After Page Number:</label>
+      <input type="number" id="insertAfterInput" min="1" value="1" />
+    </div>
+
+    <div id="imageFitOptionsWrap" style="display:none; flex-direction:column; gap:8px; background:#12151b; padding:10px; border-radius:8px; border:1px solid #2c3442;">
+      <div class="form-group">
+        <label>🖼️ Image Page Size:</label>
+        <select id="imgSizeMode">
+          <option value="doc">Match Current Document Size (Auto-Fit — Best)</option>
+          <option value="original">Original Image Size (Asli Photo Size)</option>
+        </select>
+      </div>
+      <div class="form-group" id="imgMarginWrap">
+        <label>📐 Image Margin:</label>
+        <select id="imgMarginMode">
+          <option value="margin">With Margin (Safed Margin Ke Saath)</option>
+          <option value="nomargin">Without Margin (Full Fit / Bina Margin)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" onclick="document.getElementById('insertModal').style.display='none'">Cancel</button>
+      <button type="button" class="primary" id="confirmInsertBtn">Insert Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- Smart Delete Modal -->
+<div class="modal" id="bulkDelModal">
+  <div class="modal-box" style="max-width:380px;">
+    <h3 style="color:#ef5350;">🗑️ Delete Pages</h3>
+
+    <div class="form-group">
+      <label>Delete Option Chunein:</label>
+      <select id="delTargetMode">
+        <option value="range">Page Range / Numbers (e.g. 1, 4-10)</option>
+        <option value="odd">All Odd Pages (1, 3, 5...)</option>
+        <option value="even">All Even Pages (2, 4, 6...)</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="delRangeWrap">
+      <label>Page Numbers / Range:</label>
+      <input type="text" id="bulkDelInput" placeholder="e.g. 2, 5-12, 20" />
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" onclick="document.getElementById('bulkDelModal').style.display='none'">Cancel</button>
+      <button type="button" class="danger" id="confirmBulkDelBtn">Delete Pages</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+
+  const PAGE_SIZES_PT = {
+    A4: [595.28, 841.89],
+    Letter: [612, 792],
+    A5: [419.53, 595.28]
+  };
+  const MAX_UNDO_STEPS = 10;
+
+  let sourceDocs = [];
+  let sourceImages = [];
+  let pageItems = [];
+  let currentIdx = 0;
+  let undoStack = [];
+  let redoStack = [];
+  let origFileName = "Edited_Book.pdf";
+  let defaultDocSize = { width: 595.28, height: 841.89 };
+  let renderTask = null;
+
+  const mainPdfInput = document.getElementById('mainPdfInput');
+  const insertFileInput = document.getElementById('insertFileInput');
+  const insertImageInput = document.getElementById('insertImageInput');
+  const statusText = document.getElementById('statusText');
+  const mainCanvas = document.getElementById('mainCanvas');
+  const mainCtx = mainCanvas.getContext('2d');
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  const docPageSizeSelect = document.getElementById('docPageSize');
+  const docMarginModeSelect = document.getElementById('docMarginMode');
+
+  docPageSizeSelect.addEventListener('change', () => {
+    document.getElementById('marginModeWrap').style.display =
+      docPageSizeSelect.value !== 'auto' ? 'flex' : 'none';
+  });
+
+  document.getElementById('imgSizeMode').addEventListener('change', e => {
+    document.getElementById('imgMarginWrap').style.display =
+      e.target.value === 'doc' ? 'flex' : 'none';
+  });
+
+  document.getElementById('cropTargetMode').addEventListener('change', e => {
+    document.getElementById('cropCustomWrap').style.display = e.target.value === 'custom' ? 'flex' : 'none';
+  });
+
+  document.getElementById('insertPosMode').addEventListener('change', e => {
+    document.getElementById('insertAfterWrap').style.display = e.target.value === 'after' ? 'flex' : 'none';
+  });
+
+  document.getElementById('delTargetMode').addEventListener('change', e => {
+    document.getElementById('delRangeWrap').style.display = e.target.value === 'range' ? 'flex' : 'none';
+  });
+
+  function cloneState(items) {
+    return items.map(it => ({ ...it, crop: it.crop ? { ...it.crop } : null }));
+  }
+
+  function saveHistory() {
+    undoStack.push({ items: cloneState(pageItems), idx: currentIdx });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    undoBtn.disabled = undoStack.length === 0;
+    redoBtn.disabled = redoStack.length === 0;
+  }
+
+  undoBtn.onclick = () => {
+    if (!undoStack.length) return;
+    redoStack.push({ items: cloneState(pageItems), idx: currentIdx });
+    if (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
+    const prev = undoStack.pop();
+    pageItems = prev.items;
+    currentIdx = Math.min(prev.idx, pageItems.length - 1);
+    updateHistoryButtons();
+    statusText.innerText = "Undo kiya gaya";
+    renderCurrentPage();
+  };
+
+  redoBtn.onclick = () => {
+    if (!redoStack.length) return;
+    undoStack.push({ items: cloneState(pageItems), idx: currentIdx });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    const next = redoStack.pop();
+    pageItems = next.items;
+    currentIdx = Math.min(next.idx, pageItems.length - 1);
+    updateHistoryButtons();
+    statusText.innerText = "Redo kiya gaya";
+    renderCurrentPage();
+  };
+
+  mainPdfInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origFileName = file.name.replace(/\.pdf$/i, '') + '_Edited.pdf';
+    const inMb = (file.size / (1024 * 1024)).toFixed(2);
+    statusText.innerText = `Loading ${file.name} (${inMb} MB)...`;
+
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdfJS = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      const firstPage = await pdfJS.getPage(1);
+      const vp1 = firstPage.getViewport({ scale: 1 });
+      defaultDocSize = { width: vp1.width, height: vp1.height };
+
+      sourceDocs = [{ bytes, pdfJS }];
+      sourceImages = [];
+      pageItems = [];
+      currentIdx = 0;
+      undoStack = [];
+      redoStack = [];
+      updateHistoryButtons();
+
+      for (let i = 0; i < pdfJS.numPages; i++) {
+        pageItems.push({
+          type: 'pdf',
+          docIdx: 0,
+          srcPageIdx: i,
+          rotation: 0,
+          crop: null
+        });
+      }
+
+      ['insertPdfBtn', 'insertImageBtn', 'insertBlankBtn', 'topCropBtn', 'bulkDelBtn', 'rotateAllBtn', 'savePdfBtn'].forEach(id => {
+        document.getElementById(id).disabled = false;
+      });
+
+      document.getElementById('emptyMsg').style.display = 'none';
+      document.getElementById('docSizeBar').style.display = 'flex';
+      mainCanvas.style.display = 'block';
+      document.getElementById('pageInfoStrip').style.display = 'flex';
+      document.getElementById('bottomNav').style.display = 'flex';
+
+      statusText.innerText = `${file.name} (${inMb} MB)`;
+      renderCurrentPage();
+    } catch (err) {
+      statusText.innerText = "Error: " + err.message;
+    }
+  });
+
+  function drawRotatedImageToCanvas(img, rotation, targetCanvas) {
+    const rad = (rotation * Math.PI) / 180;
+    const swap = rotation === 90 || rotation === 270;
+    const w = swap ? img.naturalHeight : img.naturalWidth;
+    const h = swap ? img.naturalWidth : img.naturalHeight;
+
+    const maxDim = 1100;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    targetCanvas.width = Math.max(1, Math.round(w * scale));
+    targetCanvas.height = Math.max(1, Math.round(h * scale));
+
+    const ctx = targetCanvas.getContext('2d');
+    ctx.save();
+    ctx.translate(targetCanvas.width / 2, targetCanvas.height / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(
+      img,
+      -(img.naturalWidth * scale) / 2,
+      -(img.naturalHeight * scale) / 2,
+      img.naturalWidth * scale,
+      img.naturalHeight * scale
+    );
+    ctx.restore();
+  }
+
+  async function renderCurrentPage() {
+    const total = pageItems.length;
+    document.getElementById('pageCountText').innerText = `Total Pages: ${total}`;
+    if (total === 0) return;
+
+    currentIdx = Math.max(0, Math.min(currentIdx, total - 1));
+    const item = pageItems[currentIdx];
+    const parity = (currentIdx + 1) % 2 === 1 ? 'Odd' : 'Even';
+
+    document.getElementById('currentPageBadge').innerText = `Page ${currentIdx + 1} of ${total} (${parity})`;
+    document.getElementById('typeBadge').innerText =
+      item.type === 'image'
+        ? (item.fitMode === 'original' ? '🖼️ IMG (Original)' : '🖼️ IMG (Doc Fit)')
+        : item.type === 'blank' ? '📄 BLANK' : '📄 PDF';
+    document.getElementById('rotBadge').innerText = `Rot: ${item.rotation}°`;
+    document.getElementById('cropBadge').style.display = item.crop ? 'inline-block' : 'none';
+
+    const jumpInput = document.getElementById('jumpInput');
+    jumpInput.max = total;
+    jumpInput.value = currentIdx + 1;
+
+    document.getElementById('firstBtn').disabled = currentIdx === 0;
+    document.getElementById('prevBtn').disabled = currentIdx === 0;
+    document.getElementById('nextBtn').disabled = currentIdx === total - 1;
+    document.getElementById('lastBtn').disabled = currentIdx === total - 1;
+    document.getElementById('moveLeftBtn').disabled = currentIdx === 0;
+    document.getElementById('curDelBtn').disabled = total <= 1;
+    document.getElementById('curCropBtn').disabled = item.type === 'blank';
+
+    if (renderTask) {
+      try { renderTask.cancel(); } catch (_) {}
+      renderTask = null;
+    }
+
+    if (item.type === 'blank') {
+      mainCanvas.width = 420;
+      mainCanvas.height = 594;
+      mainCtx.fillStyle = '#ffffff';
+      mainCtx.fillRect(0, 0, 420, 594);
+      mainCtx.fillStyle = '#888';
+      mainCtx.font = 'bold 18px sans-serif';
+      mainCtx.textAlign = 'center';
+      mainCtx.fillText('Blank Page', 210, 297);
+      return;
+    }
+
+    if (item.type === 'image') {
+      const imgObj = sourceImages[item.imgIdx];
+      drawRotatedImageToCanvas(imgObj.imgEl, item.rotation, mainCanvas);
+      if (item.crop) {
+        mainCtx.strokeStyle = '#00e676';
+        mainCtx.lineWidth = 4;
+        mainCtx.strokeRect(
+          item.crop.x * mainCanvas.width,
+          item.crop.y * mainCanvas.height,
+          item.crop.w * mainCanvas.width,
+          item.crop.h * mainCanvas.height
+        );
+      }
+      return;
+    }
+
+    const doc = sourceDocs[item.docIdx].pdfJS;
+    const page = await doc.getPage(item.srcPageIdx + 1);
+    const scale = window.innerWidth < 600 ? 1.0 : 1.3;
+    const viewport = page.getViewport({ scale, rotation: item.rotation });
+
+    mainCanvas.width = viewport.width;
+    mainCanvas.height = viewport.height;
+
+    renderTask = page.render({ canvasContext: mainCtx, viewport });
+    try {
+      await renderTask.promise;
+      if (item.crop) {
+        mainCtx.strokeStyle = '#00e676';
+        mainCtx.lineWidth = 4;
+        mainCtx.strokeRect(
+          item.crop.x * mainCanvas.width,
+          item.crop.y * mainCanvas.height,
+          item.crop.w * mainCanvas.width,
+          item.crop.h * mainCanvas.height
+        );
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById('firstBtn').onclick = () => { currentIdx = 0; renderCurrentPage(); };
+  document.getElementById('prevBtn').onclick = () => { if (currentIdx > 0) { currentIdx--; renderCurrentPage(); } };
+  document.getElementById('nextBtn').onclick = () => { if (currentIdx < pageItems.length - 1) { currentIdx++; renderCurrentPage(); } };
+  document.getElementById('lastBtn').onclick = () => { currentIdx = pageItems.length - 1; renderCurrentPage(); };
+
+  document.getElementById('jumpBtn').onclick = () => {
+    const val = parseInt(document.getElementById('jumpInput').value, 10);
+    if (val >= 1 && val <= pageItems.length) {
+      currentIdx = val - 1;
+      renderCurrentPage();
+    }
+  };
+  document.getElementById('jumpInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('jumpBtn').click();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (document.querySelector('.modal[style*="flex"]')) return;
+    if (document.activeElement.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft' && currentIdx > 0) { currentIdx--; renderCurrentPage(); }
+    if (e.key === 'ArrowRight' && currentIdx < pageItems.length - 1) { currentIdx++; renderCurrentPage(); }
+  });
+
+  document.getElementById('curRotBtn').onclick = () => {
+    saveHistory();
+    pageItems[currentIdx].rotation = (pageItems[currentIdx].rotation + 90) % 360;
+    renderCurrentPage();
+  };
+
+  document.getElementById('rotateAllBtn').onclick = () => {
+    saveHistory();
+    pageItems.forEach(p => p.rotation = (p.rotation + 90) % 360);
+    statusText.innerText = "Sabhi pages 90° rotate ho gaye";
+    renderCurrentPage();
+  };
+
+  document.getElementById('moveLeftBtn').onclick = () => {
+    if (currentIdx <= 0) return;
+    saveHistory();
+    const temp = pageItems[currentIdx];
+    pageItems[currentIdx] = pageItems[currentIdx - 1];
+    pageItems[currentIdx - 1] = temp;
+    currentIdx--;
+    renderCurrentPage();
+  };
+
+  document.getElementById('curDelBtn').onclick = () => {
+    if (pageItems.length <= 1) return;
+    saveHistory();
+    pageItems.splice(currentIdx, 1);
+    if (currentIdx >= pageItems.length) currentIdx = pageItems.length - 1;
+    statusText.innerText = "Page delete ho gaya";
+    renderCurrentPage();
+  };
+
+  function parsePageIndices(rangeStr, maxP) {
+    const set = new Set();
+    if (!rangeStr || !rangeStr.trim()) return set;
+    rangeStr.split(',').forEach(part => {
+      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        for (let i = Math.min(a, b); i <= Math.max(a, b); i++) {
+          if (i >= 1 && i <= maxP) set.add(i - 1);
+        }
+      } else {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= maxP) set.add(n - 1);
+      }
+    });
+    return set;
+  }
+
+  document.getElementById('bulkDelBtn').onclick = () => {
+    document.getElementById('delTargetMode').value = 'range';
+    document.getElementById('delRangeWrap').style.display = 'flex';
+    document.getElementById('bulkDelInput').value = '';
+    document.getElementById('bulkDelModal').style.display = 'flex';
+  };
+
+  document.getElementById('confirmBulkDelBtn').onclick = () => {
+    const mode = document.getElementById('delTargetMode').value;
+    const toDelete = new Set();
+
+    if (mode === 'range') {
+      parsePageIndices(document.getElementById('bulkDelInput').value, pageItems.length).forEach(i => toDelete.add(i));
+    } else if (mode === 'odd') {
+      pageItems.forEach((_, i) => { if ((i + 1) % 2 === 1) toDelete.add(i); });
+    } else if (mode === 'even') {
+      pageItems.forEach((_, i) => { if ((i + 1) % 2 === 0) toDelete.add(i); });
+    }
+
+    if (toDelete.size === 0) return;
+    const remaining = pageItems.filter((_, idx) => !toDelete.has(idx));
+    if (remaining.length === 0) {
+      alert("Kam se kam 1 page document mein rehna zaroori hai.");
+      return;
+    }
+
+    saveHistory();
+    pageItems = remaining;
+    currentIdx = Math.min(currentIdx, pageItems.length - 1);
+    document.getElementById('bulkDelModal').style.display = 'none';
+    statusText.innerText = `${toDelete.size} page(s) delete kiye gaye`;
+    renderCurrentPage();
+  };
+
+  function openInsertDialog(descText, isImage, onConfirmCallback) {
+    document.getElementById('insertDesc').innerText = descText;
+    const posMode = document.getElementById('insertPosMode');
+    posMode.value = 'end';
+    document.getElementById('insertAfterWrap').style.display = 'none';
+
+    const imgOptsWrap = document.getElementById('imageFitOptionsWrap');
+    if (isImage) {
+      imgOptsWrap.style.display = 'flex';
+      document.getElementById('imgSizeMode').value = 'doc';
+      document.getElementById('imgMarginWrap').style.display = 'flex';
+      document.getElementById('imgMarginMode').value = 'margin';
+    } else {
+      imgOptsWrap.style.display = 'none';
+    }
+
+    const inp = document.getElementById('insertAfterInput');
+    inp.max = pageItems.length;
+    inp.value = currentIdx + 1;
+    document.getElementById('insertAfterLabel').innerText = `Kis Page Number ke baad insert karein? (1 - ${pageItems.length}):`;
+
+    document.getElementById('insertModal').style.display = 'flex';
+
+    document.getElementById('confirmInsertBtn').onclick = () => {
+      let insertIndex = pageItems.length;
+      if (posMode.value === 'beginning') {
+        insertIndex = 0;
+      } else if (posMode.value === 'after') {
+        const pg = parseInt(inp.value, 10) || 1;
+        insertIndex = Math.max(1, Math.min(pg, pageItems.length));
+      }
+      onConfirmCallback(insertIndex);
+      document.getElementById('insertModal').style.display = 'none';
+    };
+  }
+
+  document.getElementById('insertBlankBtn').onclick = () => {
+    openInsertDialog("1 Blank Page insert karein:", false, (pos) => {
+      saveHistory();
+      pageItems.splice(pos, 0, { type: 'blank', rotation: 0, crop: null });
+      currentIdx = pos;
+      statusText.innerText = `Page #${pos + 1} par Blank Page insert hua`;
+      renderCurrentPage();
+    });
+  };
+
+  document.getElementById('insertPdfBtn').onclick = () => {
+    insertFileInput.value = '';
+    insertFileInput.click();
+  };
+
+  insertFileInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    statusText.innerText = "Insert PDF load ho rahi hai...";
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdfJS = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      const newDocIdx = sourceDocs.length;
+      sourceDocs.push({ bytes, pdfJS });
+
+      openInsertDialog(`${file.name} (${pdfJS.numPages} pages)`, false, (pos) => {
+        saveHistory();
+        const newItems = [];
+        for (let i = 0; i < pdfJS.numPages; i++) {
+          newItems.push({ type: 'pdf', docIdx: newDocIdx, srcPageIdx: i, rotation: 0, crop: null });
+        }
+        pageItems.splice(pos, 0, ...newItems);
+        currentIdx = pos;
+        statusText.innerText = `Page #${pos + 1} se ${pdfJS.numPages} pages insert hue`;
+        renderCurrentPage();
+      });
+    } catch (err) {
+      statusText.innerText = "Error: " + err.message;
+    }
+  });
+
+  document.getElementById('insertImageBtn').onclick = () => {
+    insertImageInput.value = '';
+    insertImageInput.click();
+  };
+
+  insertImageInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    statusText.innerText = "Image load ho rahi hai...";
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const objectUrl = URL.createObjectURL(file);
+      const imgEl = new Image();
+      await new Promise((resolve, reject) => {
+        imgEl.onload = resolve;
+        imgEl.onerror = () => reject(new Error("Image load nahi ho saki"));
+        imgEl.src = objectUrl;
+      });
+
+      const mime = (file.type || '').toLowerCase();
+      const isPng = mime.includes('png') || /\.png$/i.test(file.name);
+      const newImgIdx = sourceImages.length;
+      sourceImages.push({ bytes, isPng, imgEl, name: file.name });
+
+      openInsertDialog(`Image: ${file.name} (${imgEl.naturalWidth}×${imgEl.naturalHeight})`, true, (pos) => {
+        saveHistory();
+        const fitMode = document.getElementById('imgSizeMode').value;
+        const imgMargin = document.getElementById('imgMarginMode').value === 'margin';
+        pageItems.splice(pos, 0, {
+          type: 'image',
+          imgIdx: newImgIdx,
+          fitMode,
+          imgMargin,
+          rotation: 0,
+          crop: null
+        });
+        currentIdx = pos;
+        statusText.innerText = `Page #${pos + 1} par Image insert hui`;
+        renderCurrentPage();
+      });
+    } catch (err) {
+      statusText.innerText = "Error: " + err.message;
+    }
+  });
+
+  let tempCrop = null, isCropping = false, cStartX = 0, cStartY = 0;
+  const cropCanvas = document.getElementById('cropCanvas');
+  const cropCtx = cropCanvas.getContext('2d');
+  const cropRectDiv = document.getElementById('cropRectDiv');
+  const cropStage = document.getElementById('cropStage');
+
+  async function openCropForCurrent() {
+    const item = pageItems[currentIdx];
+    if (!item || item.type === 'blank') return;
+
+    tempCrop = item.crop ? { ...item.crop } : null;
+    document.getElementById('cropTargetMode').value = 'single';
+    document.getElementById('cropCustomWrap').style.display = 'none';
+    document.getElementById('cropPgNumLabel').innerText = `${currentIdx + 1} (${(currentIdx + 1) % 2 === 1 ? 'Odd' : 'Even'})`;
+    document.getElementById('cropModal').style.display = 'flex';
+
+    if (item.type === 'image') {
+      drawRotatedImageToCanvas(sourceImages[item.imgIdx].imgEl, item.rotation, cropCanvas);
+    } else {
+      const doc = sourceDocs[item.docIdx].pdfJS;
+      const page = await doc.getPage(item.srcPageIdx + 1);
+      const viewport = page.getViewport({ scale: 1.15, rotation: item.rotation });
+      cropCanvas.width = viewport.width;
+      cropCanvas.height = viewport.height;
+      await page.render({ canvasContext: cropCtx, viewport }).promise;
+    }
+
+    if (tempCrop) {
+      const r = cropCanvas.getBoundingClientRect();
+      cropRectDiv.style.left = (tempCrop.x * r.width) + 'px';
+      cropRectDiv.style.top = (tempCrop.y * r.height) + 'px';
+      cropRectDiv.style.width = (tempCrop.w * r.width) + 'px';
+      cropRectDiv.style.height = (tempCrop.h * r.height) + 'px';
+      cropRectDiv.style.display = 'block';
+    } else {
+      cropRectDiv.style.display = 'none';
+    }
+  }
+
+  document.getElementById('topCropBtn').onclick = openCropForCurrent;
+  document.getElementById('curCropBtn').onclick = openCropForCurrent;
+  window.closeCropModal = () => { document.getElementById('cropModal').style.display = 'none'; };
+
+  function getCropPt(e) {
+    const r = cropCanvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: Math.max(0, Math.min(cx - r.left, r.width)),
+      y: Math.max(0, Math.min(cy - r.top, r.height)),
+      w: r.width, h: r.height
+    };
+  }
+
+  cropStage.addEventListener('pointerdown', e => {
+    const p = getCropPt(e);
+    cStartX = p.x; cStartY = p.y; isCropping = true;
+    cropRectDiv.style.left = cStartX + 'px';
+    cropRectDiv.style.top = cStartY + 'px';
+    cropRectDiv.style.width = '0px';
+    cropRectDiv.style.height = '0px';
+    cropRectDiv.style.display = 'block';
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!isCropping) return;
+    const p = getCropPt(e);
+    cropRectDiv.style.left = Math.min(cStartX, p.x) + 'px';
+    cropRectDiv.style.top = Math.min(cStartY, p.y) + 'px';
+    cropRectDiv.style.width = Math.abs(p.x - cStartX) + 'px';
+    cropRectDiv.style.height = Math.abs(p.y - cStartY) + 'px';
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!isCropping) return;
+    isCropping = false;
+    const r = cropCanvas.getBoundingClientRect();
+    const x = parseFloat(cropRectDiv.style.left);
+    const y = parseFloat(cropRectDiv.style.top);
+    const w = parseFloat(cropRectDiv.style.width);
+    const h = parseFloat(cropRectDiv.style.height);
+    if (w > 12 && h > 12) {
+      tempCrop = { x: x / r.width, y: y / r.height, w: w / r.width, h: h / r.height };
+    }
+  });
+
+  function getTargetIndicesForCrop() {
+    const mode = document.getElementById('cropTargetMode').value;
+    const set = new Set();
+    if (mode === 'single') {
+      set.add(currentIdx);
+    } else if (mode === 'all') {
+      pageItems.forEach((_, i) => set.add(i));
+    } else if (mode === 'odd') {
+      pageItems.forEach((_, i) => { if ((i + 1) % 2 === 1) set.add(i); });
+    } else if (mode === 'even') {
+      pageItems.forEach((_, i) => { if ((i + 1) % 2 === 0) set.add(i); });
+    } else if (mode === 'custom') {
+      return parsePageIndices(document.getElementById('cropCustomRange').value, pageItems.length);
+    }
+    return set;
+  }
+
+  window.applyCropSelection = () => {
+    if (!tempCrop) return;
+    const targets = getTargetIndicesForCrop();
+    if (targets.size === 0) return;
+
+    saveHistory();
+    targets.forEach(idx => {
+      if (pageItems[idx] && pageItems[idx].type !== 'blank') {
+        pageItems[idx].crop = { ...tempCrop };
+      }
+    });
+    statusText.innerText = `${targets.size} page(s) par crop apply hua`;
+    closeCropModal();
+    renderCurrentPage();
+  };
+
+  window.clearCropSelected = () => {
+    const targets = getTargetIndicesForCrop();
+    if (targets.size === 0) return;
+
+    saveHistory();
+    targets.forEach(idx => {
+      if (pageItems[idx]) pageItems[idx].crop = null;
+    });
+    statusText.innerText = `${targets.size} page(s) ka crop hataya gaya`;
+    closeCropModal();
+    renderCurrentPage();
+  };
+
+  function computePlacementRect(contentW, contentH, boxW, boxH, withMargin) {
+    const pad = withMargin ? Math.min(boxW, boxH) * 0.04 : 0;
+    const availW = Math.max(1, boxW - pad * 2);
+    const availH = Math.max(1, boxH - pad * 2);
+
+    if (!withMargin) {
+      return { x: 0, y: 0, width: boxW, height: boxH, scaleX: boxW / contentW, scaleY: boxH / contentH };
+    }
+
+    const scale = Math.min(availW / contentW, availH / contentH);
+    const drawW = contentW * scale;
+    const drawH = contentH * scale;
+    const x = (boxW - drawW) / 2;
+    const y = (boxH - drawH) / 2;
+    return { x, y, width: drawW, height: drawH, scaleX: scale, scaleY: scale };
+  }
+
+  // Check if original main PDF pages are in ascending order (allows direct base-document cloning even with inserts/deletes!)
+  function canUseBaseDocClone(sizeChoice) {
+    if (sizeChoice !== 'auto') return false;
+    let lastMainSrcIdx = -1;
+    for (const it of pageItems) {
+      if (it.type === 'pdf' && it.docIdx === 0) {
+        if (it.srcPageIdx <= lastMainSrcIdx) return false; // reordered or duplicated
+        lastMainSrcIdx = it.srcPageIdx;
+      }
+    }
+    return true;
+  }
+
+  async function embedAllImages(targetPdf) {
+    const embeddedImages = [];
+    for (const imgInfo of sourceImages) {
+      if (imgInfo.isPng) {
+        embeddedImages.push(await targetPdf.embedPng(imgInfo.bytes));
+      } else {
+        try {
+          embeddedImages.push(await targetPdf.embedJpg(imgInfo.bytes));
+        } catch (_) {
+          const c = document.createElement('canvas');
+          c.width = imgInfo.imgEl.naturalWidth;
+          c.height = imgInfo.imgEl.naturalHeight;
+          c.getContext('2d').drawImage(imgInfo.imgEl, 0, 0);
+          const pngDataUrl = c.toDataURL('image/png');
+          const pngBytes = Uint8Array.from(atob(pngDataUrl.split(',')[1]), ch => ch.charCodeAt(0));
+          embeddedImages.push(await targetPdf.embedPng(pngBytes));
+        }
+      }
+    }
+    return embeddedImages;
+  }
+
+  function renderImageOntoPage(page, embImg, item, pageW, pageH, useMargin, forceOriginal) {
+    const { degrees } = PDFLib;
+    const swap = item.rotation === 90 || item.rotation === 270;
+    const rawW = swap ? embImg.height : embImg.width;
+    const rawH = swap ? embImg.width : embImg.height;
+    const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const croppedW = Math.max(1, rawW * crop.w);
+    const croppedH = Math.max(1, rawH * crop.h);
+
+    const rect = forceOriginal
+      ? { x: 0, y: 0, width: croppedW, height: croppedH, scaleX: 1, scaleY: 1 }
+      : computePlacementRect(croppedW, croppedH, pageW, pageH, useMargin);
+
+    const imgDrawW = embImg.width * rect.scaleX;
+    const imgDrawH = embImg.height * rect.scaleY;
+
+    if (item.rotation === 0) {
+      page.drawImage(embImg, {
+        x: rect.x - (crop.x * rawW * rect.scaleX),
+        y: rect.y - ((1 - (crop.y + crop.h)) * rawH * rect.scaleY),
+        width: imgDrawW,
+        height: imgDrawH
+      });
+    } else if (item.rotation === 90) {
+      page.drawImage(embImg, {
+        x: rect.x + rect.width,
+        y: rect.y,
+        width: imgDrawW,
+        height: imgDrawH,
+        rotate: degrees(90)
+      });
+    } else if (item.rotation === 180) {
+      page.drawImage(embImg, {
+        x: rect.x + rect.width,
+        y: rect.y + rect.height,
+        width: imgDrawW,
+        height: imgDrawH,
+        rotate: degrees(180)
+      });
+    } else if (item.rotation === 270) {
+      page.drawImage(embImg, {
+        x: rect.x,
+        y: rect.y + rect.height,
+        width: imgDrawW,
+        height: imgDrawH,
+        rotate: degrees(270)
+      });
+    }
+  }
+
+  document.getElementById('savePdfBtn').onclick = async () => {
+    const btn = document.getElementById('savePdfBtn');
+    btn.disabled = true;
+    btn.innerText = "⏳ Saving...";
+    const total = pageItems.length;
+    statusText.innerText = `Preparing ${total} pages...`;
+
+    try {
+      const { PDFDocument, degrees } = PDFLib;
+      const sizeChoice = docPageSizeSelect.value;
+      const globalWithMargin = docMarginModeSelect.value === 'margin';
+      let finalBytes;
+
+      if (canUseBaseDocClone(sizeChoice)) {
+        // ZERO-BLOAT BASE CLONE: Keeps all original pages in place without copyPages expansion,
+        // removes deleted pages, and inserts new PDF/Image/Blank pages directly!
+        const baseDoc = await PDFDocument.load(sourceDocs[0].bytes);
+        const origCount = baseDoc.getPageCount();
+        const keptMainIndices = new Set(
+          pageItems.filter(it => it.type === 'pdf' && it.docIdx === 0).map(it => it.srcPageIdx)
+        );
+
+        // 1. Remove deleted pages from baseDoc
+        for (let pIdx = origCount - 1; pIdx >= 0; pIdx--) {
+          if (!keptMainIndices.has(pIdx)) {
+            baseDoc.removePage(pIdx);
+          }
+        }
+
+        // Load only extra inserted PDFs (docIdx > 0) and images
+        const extraLibDocs = [null];
+        for (let d = 1; d < sourceDocs.length; d++) {
+          extraLibDocs.push(await PDFDocument.load(sourceDocs[d].bytes));
+        }
+        const embeddedImages = await embedAllImages(baseDoc);
+
+        const s0 = baseDoc.getPageCount() > 0 ? baseDoc.getPage(0).getSize() : defaultDocSize;
+        const refDocW = s0.width;
+        const refDocH = s0.height;
+
+        // 2. Walk through pageItems; insert new items and update rotation/crop on every page
+        for (let idx = 0; idx < total; idx++) {
+          if (idx > 0 && idx % 40 === 0) {
+            statusText.innerText = `Processing: ${idx} / ${total} pages...`;
+            await new Promise(r => setTimeout(r, 0));
+          }
+
+          const item = pageItems[idx];
+
+          if (item.type === 'pdf' && item.docIdx === 0) {
+            // Existing original page already at position `idx` in baseDoc!
+            const pg = baseDoc.getPage(idx);
+            if (item.rotation) {
+              const existingRot = pg.getRotation().angle || 0;
+              pg.setRotation(degrees((existingRot + item.rotation) % 360));
+            }
+            if (item.crop) {
+              const { width, height } = pg.getSize();
+              const cx = item.crop.x * width;
+              const cw = item.crop.w * width;
+              const ch = item.crop.h * height;
+              const cy = height - ((item.crop.y + item.crop.h) * height);
+              pg.setCropBox(cx, Math.max(0, cy), cw, ch);
+              pg.setMediaBox(cx, Math.max(0, cy), cw, ch);
+            }
+          } else if (item.type === 'blank') {
+            baseDoc.insertPage(idx, [refDocW, refDocH]);
+          } else if (item.type === 'image') {
+            const embImg = embeddedImages[item.imgIdx];
+            const swap = item.rotation === 90 || item.rotation === 270;
+            const rawW = swap ? embImg.height : embImg.width;
+            const rawH = swap ? embImg.width : embImg.height;
+            const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
+            const croppedW = Math.max(1, rawW * crop.w);
+            const croppedH = Math.max(1, rawH * crop.h);
+
+            const isOrig = item.fitMode === 'original';
+            const pageW = isOrig ? croppedW : refDocW;
+            const pageH = isOrig ? croppedH : refDocH;
+            const newPg = baseDoc.insertPage(idx, [pageW, pageH]);
+            renderImageOntoPage(newPg, embImg, item, pageW, pageH, item.imgMargin !== false, isOrig);
+          } else if (item.type === 'pdf' && item.docIdx > 0) {
+            const [copiedPg] = await baseDoc.copyPages(extraLibDocs[item.docIdx], [item.srcPageIdx]);
+            if (item.rotation) {
+              const existingRot = copiedPg.getRotation().angle || 0;
+              copiedPg.setRotation(degrees((existingRot + item.rotation) % 360));
+            }
+            if (item.crop) {
+              const { width, height } = copiedPg.getSize();
+              const cx = item.crop.x * width;
+              const cw = item.crop.w * width;
+              const ch = item.crop.h * height;
+              const cy = height - ((item.crop.y + item.crop.h) * height);
+              copiedPg.setCropBox(cx, Math.max(0, cy), cw, ch);
+              copiedPg.setMediaBox(cx, Math.max(0, cy), cw, ch);
+            }
+            baseDoc.insertPage(idx, copiedPg);
+          }
+        }
+
+        statusText.innerText = `Saving compact PDF (${total} pages)...`;
+        await new Promise(r => setTimeout(r, 0));
+        finalBytes = await baseDoc.save({ useObjectStreams: true });
+      } else {
+        // Full rebuild when converting entire document to A4/Letter/A5 or reordering pages
+        const outPdf = await PDFDocument.create();
+        const loadedLibDocs = [];
+        for (const sd of sourceDocs) {
+          loadedLibDocs.push(await PDFDocument.load(sd.bytes));
+        }
+        const embeddedImages = await embedAllImages(outPdf);
+
+        let refDocW = defaultDocSize.width;
+        let refDocH = defaultDocSize.height;
+        if (loadedLibDocs.length > 0 && loadedLibDocs[0].getPageCount() > 0) {
+          const s0 = loadedLibDocs[0].getPage(0).getSize();
+          refDocW = s0.width;
+          refDocH = s0.height;
+        }
+
+        for (let idx = 0; idx < total; idx++) {
+          if (idx > 0 && idx % 25 === 0) {
+            statusText.innerText = `Saving: ${idx} / ${total} pages...`;
+            await new Promise(r => setTimeout(r, 0));
+          }
+
+          const item = pageItems[idx];
+
+          if (item.type === 'blank') {
+            let bW = refDocW, bH = refDocH;
+            if (sizeChoice !== 'auto' && PAGE_SIZES_PT[sizeChoice]) {
+              [bW, bH] = PAGE_SIZES_PT[sizeChoice];
+            } else if (outPdf.getPageCount() > 0) {
+              const ref = outPdf.getPage(0).getSize();
+              bW = ref.width;
+              bH = ref.height;
+            }
+            outPdf.addPage([bW, bH]);
+            continue;
+          }
+
+          if (item.type === 'image') {
+            const embImg = embeddedImages[item.imgIdx];
+            const swap = item.rotation === 90 || item.rotation === 270;
+            const rawW = swap ? embImg.height : embImg.width;
+            const rawH = swap ? embImg.width : embImg.height;
+            const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
+            const croppedW = Math.max(1, rawW * crop.w);
+            const croppedH = Math.max(1, rawH * crop.h);
+
+            let pageW = croppedW, pageH = croppedH;
+            let useMargin = false;
+            let forceOrig = false;
+
+            if (sizeChoice !== 'auto' && PAGE_SIZES_PT[sizeChoice]) {
+              [pageW, pageH] = PAGE_SIZES_PT[sizeChoice];
+              useMargin = globalWithMargin;
+            } else if (item.fitMode !== 'original') {
+              pageW = outPdf.getPageCount() > 0 ? outPdf.getPage(0).getSize().width : refDocW;
+              pageH = outPdf.getPageCount() > 0 ? outPdf.getPage(0).getSize().height : refDocH;
+              useMargin = item.imgMargin !== false;
+            } else {
+              forceOrig = true;
+            }
+
+            const page = outPdf.addPage([pageW, pageH]);
+            renderImageOntoPage(page, embImg, item, pageW, pageH, useMargin, forceOrig);
+            continue;
+          }
+
+          const srcDoc = loadedLibDocs[item.docIdx];
+          const [copiedPage] = await outPdf.copyPages(srcDoc, [item.srcPageIdx]);
+
+          const existingRot = copiedPage.getRotation().angle || 0;
+          const totalRot = (existingRot + item.rotation) % 360;
+          copiedPage.setRotation(degrees(totalRot));
+
+          const { width, height } = copiedPage.getSize();
+          if (item.crop) {
+            const cx = item.crop.x * width;
+            const cw = item.crop.w * width;
+            const ch = item.crop.h * height;
+            const cy = height - ((item.crop.y + item.crop.h) * height);
+            copiedPage.setCropBox(cx, Math.max(0, cy), cw, ch);
+            copiedPage.setMediaBox(cx, Math.max(0, cy), cw, ch);
+          }
+
+          if (sizeChoice !== 'auto' && PAGE_SIZES_PT[sizeChoice]) {
+            const [targetW, targetH] = PAGE_SIZES_PT[sizeChoice];
+            const embeddedPage = await outPdf.embedPage(copiedPage);
+            const newPage = outPdf.addPage([targetW, targetH]);
+            const rect = computePlacementRect(embeddedPage.width, embeddedPage.height, targetW, targetH, globalWithMargin);
+            newPage.drawPage(embeddedPage, {
+              x: rect.x,
+              y: rect.y,
+              width: rect.width,
+              height: rect.height
+            });
+          } else {
+            outPdf.addPage(copiedPage);
+          }
+        }
+
+        statusText.innerText = `Finalizing ${total} pages...`;
+        await new Promise(r => setTimeout(r, 0));
+        finalBytes = await outPdf.save({ useObjectStreams: true });
+      }
+
+      const outMb = (finalBytes.byteLength / (1024 * 1024)).toFixed(2);
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = origFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      statusText.innerText = `Saved: ${outMb} MB (${total} pages)`;
+    } catch (err) {
+      statusText.innerText = "Error: " + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "💾 Save PDF";
+    }
+  };
+</script>
+</body>
+</html>

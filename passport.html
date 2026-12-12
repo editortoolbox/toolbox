@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Passport Size Photo & Print Studio Pro v7</title>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 860px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 18px; color: #4fc3f7; }
+    .sub { margin: 0; font-size: 12px; color: #9aa5b1; }
+
+    .top-bar { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+    input[type="file"] {
+      flex: 1; min-width: 210px; background: #14171d; border: 1px dashed #4fc3f7;
+      padding: 9px; border-radius: 8px; color: #fff; font-size: 13px;
+    }
+
+    .btn {
+      background: #262d38; color: #fff; border: 1px solid #3c4657;
+      padding: 8px 12px; border-radius: 7px; font-size: 12px; font-weight: bold;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #343e4e; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn.warn { background: #ef6c00; border-color: #ff9800; }
+    .btn.info { background: #0277bd; border-color: #039be5; }
+    .btn.active-tool { background: #0288d1; border-color: #4fc3f7; box-shadow: 0 0 0 2px rgba(79,195,247,0.3); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field select, .field input[type="text"], .field input[type="number"], .field input[type="range"], .field input[type="color"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+    .field input[type="range"] { padding: 0; height: 32px; cursor: pointer; }
+    .field input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
+
+    .frame-editor-wrap {
+      display: none; flex-direction: column; gap: 10px; margin-top: 12px;
+      background: #14171d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+    }
+    .frame-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: #cbd2d9;
+    }
+    .photo-zoom-row {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 8px; padding: 8px 10px;
+      font-size: 12px;
+    }
+    .photo-zoom-row input[type="range"] { flex: 1; min-width: 120px; }
+
+    .fixed-passport-window {
+      position: relative;
+      width: 240px;
+      height: 308px;
+      margin: 8px auto;
+      overflow: hidden;
+      border: 3px solid #00e676;
+      border-radius: 6px;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.7), 0 0 0 6px rgba(0, 230, 118, 0.14);
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .fixed-passport-window:active { cursor: grabbing; }
+    .fixed-passport-window canvas {
+      position: absolute; left: 0; top: 0; transform-origin: top left; pointer-events: none;
+    }
+
+    .sheet-wrap {
+      display: none; flex-direction: column; gap: 8px; margin-top: 12px;
+      background: #14171d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+    }
+    .sheet-preview-box {
+      position: relative; width: 100%; max-width: 540px; margin: auto;
+      background: #ffffff; border-radius: 4px; overflow: hidden;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    }
+    .sheet-preview-box canvas { display: block; width: 100%; height: auto; }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-line {
+      display: flex; justify-content: space-between; font-size: 12px; color: #9aa5b1; margin-top: 8px; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>🪪 Passport Size Photo & Print Studio Pro</h1>
+    <p class="sub">Smart Subject Lock + Deep Shadow Detection (daari/baalon ke paas ka background bhi saaf), Seamless Edge Blending, Real Unsharp-Mask Clarity, aur 4×6 glossy sheet layout.</p>
+
+    <div class="top-bar">
+      <input type="file" id="photoInput" accept="image/*" />
+      <button type="button" class="btn warn" id="resetPhotoPosBtn" onclick="resetPhotoInsideFrame()" disabled>Center Photo</button>
+    </div>
+
+    <div class="frame-editor-wrap" id="frameEditorWrap">
+      <div class="frame-toolbar">
+        <span>Fixed Passport Frame (<strong id="frameSpecBadge" style="color:#00e676;">35 × 45 mm</strong>)</span>
+        <span id="interactionHint" style="font-size:11px; color:#9aa5b1;">Photo ko drag karein ya size slider se chhota/bada karein</span>
+      </div>
+
+      <div class="photo-zoom-row">
+        <span>Photo Size:</span>
+        <button type="button" class="btn" onclick="nudgePhotoZoom(-0.08)">➖ Chhota</button>
+        <input type="range" id="photoZoomSlider" min="0.2" max="3.0" step="0.02" value="1.0" oninput="setPhotoZoom(this.value)" />
+        <button type="button" class="btn" onclick="nudgePhotoZoom(0.08)">➕ Bada</button>
+        <strong id="photoZoomPct" style="min-width:44px; text-align:right; color:#4fc3f7;">100%</strong>
+      </div>
+
+      <div class="photo-zoom-row">
+        <span>Touch Brush / Move:</span>
+        <button type="button" class="btn active-tool" id="modeMoveBtn" onclick="setTouchTool('move')">✋ Move Photo</button>
+        <button type="button" class="btn" id="modeEraseBgBtn" onclick="setTouchTool('erase_bg')">🧹 Erase BG</button>
+        <button type="button" class="btn" id="modeRestoreBtn" onclick="setTouchTool('restore_fg')">🖌️ Keep Subject</button>
+        <button type="button" class="btn" onclick="clearBrushEdits()">Reset Brush</button>
+      </div>
+
+      <div class="fixed-passport-window" id="passportWindow">
+        <canvas id="editedPhotoCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Smart Subject Lock & Seamless Edge Blending -->
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">1. Smart Subject Lock & Seamless Edge Blending</strong>
+    <p class="sub" style="margin-top:3px;">Deewar (wall) ya kisi bhi background ke aage khinchi photo me subject ko auto lock karke bahar ka poora area hatata hai aur kinaron ko naye background ke saath ghul-mila deta hai.</p>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Background Mode:</label>
+        <select id="bgMode" onchange="onBgOrLookChange()">
+          <option value="remove_set_color" selected>Smart Subject Lock + New Colour</option>
+          <option value="remove_white_bg">Smart Subject Lock + White BG</option>
+          <option value="keep">Keep Original Background</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>New Background Colour:</label>
+        <input type="color" id="bgFillColor" value="#ffffff" oninput="onBgOrLookChange()" />
+      </div>
+      <div class="field">
+        <label>BG Removal Expansion (<span id="bgTolVal">58</span>):</label>
+        <input type="range" id="bgTolerance" min="15" max="100" step="2" value="58" oninput="document.getElementById('bgTolVal').innerText=this.value; onBgOrLookChange();" />
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Subject Lock Tightness (<span id="subjectLockVal">65</span>%):</label>
+        <input type="range" id="subjectLock" min="20" max="90" step="5" value="65" oninput="document.getElementById('subjectLockVal').innerText=this.value; onBgOrLookChange();" />
+      </div>
+      <div class="field">
+        <label>Edge Blend & Spill Fix (<span id="edgeBlendVal">70</span>%):</label>
+        <input type="range" id="edgeFeather" min="10" max="100" step="5" value="70" oninput="document.getElementById('edgeBlendVal').innerText=this.value; onBgOrLookChange();" />
+      </div>
+      <div class="field">
+        <label>Brush Size (<span id="brushSizeVal">26</span>px):</label>
+        <input type="range" id="brushSize" min="8" max="65" step="2" value="26" oninput="document.getElementById('brushSizeVal').innerText=this.value;" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>Photo Clarity / Sharpness (<span id="sharpVal">45</span>%):</label>
+        <input type="range" id="sharpRange" min="0" max="100" step="5" value="45" oninput="document.getElementById('sharpVal').innerText=this.value; onBgOrLookChange();" />
+      </div>
+      <div class="field">
+        <label>Photo Brightness (<span id="brightVal">102</span>%):</label>
+        <input type="range" id="brightRange" min="80" max="130" step="2" value="102" oninput="document.getElementById('brightVal').innerText=this.value; onBgOrLookChange();" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Passport Size, Glossy Paper, Direction, Center Alignment & Cut Border -->
+  <div class="card">
+    <strong style="font-size:14px; color:#4fc3f7;">2. Passport Size, Glossy Sheet, Centre Layout & Cut Border</strong>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Passport Photo Size (Sets Frame):</label>
+        <select id="passportSize" onchange="onPassportSizeSelect()">
+          <option value="35x45" selected>Standard Passport (35 × 45 mm)</option>
+          <option value="51x51">Square / Visa (51 × 51 mm / 2×2")</option>
+          <option value="35x35">Square Small (35 × 35 mm)</option>
+          <option value="25x35">Stamp Size (25 × 35 mm)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Glossy Paper Size:</label>
+        <select id="glossyPaper" onchange="updateSheetPreview()">
+          <option value="4x6" selected>4 × 6 inch Glossy</option>
+          <option value="5x7">5 × 7 inch Glossy</option>
+          <option value="6x8">6 × 8 inch Glossy</option>
+          <option value="a4">A4 Sheet (210 × 297 mm)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Photo Orientation / Angle on Sheet:</label>
+        <select id="photoAngle" onchange="updateSheetPreview()">
+          <option value="0" selected>Vertical Straight (0°)</option>
+          <option value="45">Angled / Diagonal (45°)</option>
+          <option value="-45">Angled Reverse (-45°)</option>
+          <option value="90">Horizontal / Sideways (90°)</option>
+          <option value="-90">Horizontal Reverse (-90°)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Print / Sheet Mode:</label>
+        <select id="printMode" onchange="onPrintModeChange()">
+          <option value="multi_sheet" selected>Multi-Photo Glossy Sheet (Centered)</option>
+          <option value="full_page_exact">Full Page Exact Set Size (1 Photo = Full Page)</option>
+        </select>
+      </div>
+
+      <div class="field" id="copiesWrap">
+        <label>Copies on Glossy Sheet:</label>
+        <select id="copiesPreset" onchange="onCopiesChange()">
+          <option value="auto">Auto Fit Max on Sheet</option>
+          <option value="1">1 Photo (Auto Centered)</option>
+          <option value="2">2 Photos (Auto Centered)</option>
+          <option value="4">4 Photos (Auto Centered)</option>
+          <option value="6">6 Photos (Auto Centered)</option>
+          <option value="8" selected>8 Photos (Auto Centered)</option>
+          <option value="12">12 Photos (Auto Centered)</option>
+          <option value="custom">Custom Number</option>
+        </select>
+      </div>
+
+      <div class="field" id="customCountWrap" style="display:none;">
+        <label>Custom Count:</label>
+        <input type="number" id="customCount" min="1" max="100" value="8" onchange="updateSheetPreview()" />
+      </div>
+
+      <div class="field" id="gapWrap">
+        <label>Gap Between Photos (<span id="gapVal">3</span> mm):</label>
+        <input type="range" id="gapMm" min="1" max="10" step="0.5" value="3" oninput="document.getElementById('gapVal').innerText=this.value; updateSheetPreview();" />
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field">
+        <label>Cut Border Line Style & Thickness:</label>
+        <select id="cutBorderStyle" onchange="updateSheetPreview()">
+          <option value="gray_thin" selected>Gray — Thin Line</option>
+          <option value="gray_thick">Gray — Thick Line</option>
+          <option value="black_thin">Black — Thin Line</option>
+          <option value="black_thick">Black — Thick Line</option>
+          <option value="none">No Border (Clean Edge)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Export Format:</label>
+        <select id="outType" onchange="syncOutName()">
+          <option value="pdf" selected>Print-Ready PDF (.pdf)</option>
+          <option value="jpeg">High-Res Photo (.jpg)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Output File Name:</label>
+        <input type="text" id="outName" value="Passport_Print_4x6.pdf" />
+      </div>
+    </div>
+
+    <div class="sheet-wrap" id="sheetWrap">
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#cbd2d9;">
+        <span>Glossy Sheet / Print Preview (Centered Safe Margin)</span>
+        <strong id="sheetCountBadge" style="color:#4fc3f7;">0 Photos</strong>
+      </div>
+      <div class="sheet-preview-box">
+        <canvas id="sheetPreviewCanvas"></canvas>
+      </div>
+    </div>
+
+    <button type="button" id="generateBtn" class="main-btn primary" disabled onclick="generateFinalOutput()">⚡ Generate Print Sheet</button>
+
+    <div class="status-line">
+      <span id="statusText">Select a photo to begin</span>
+      <span id="infoText"></span>
+    </div>
+
+    <button type="button" id="downloadBtn" class="main-btn success" onclick="downloadFinal()">💾 Download & Send to Print</button>
+  </div>
+</div>
+
+<script>
+  const PASSPORT_DIMS = {
+    '35x45': { w: 35, h: 45, label: '35 × 45 mm' },
+    '51x51': { w: 51, h: 51, label: '51 × 51 mm (2×2")' },
+    '35x35': { w: 35, h: 35, label: '35 × 35 mm' },
+    '25x35': { w: 25, h: 35, label: '25 × 35 mm' }
+  };
+
+  const PAPER_DIMS = {
+    '4x6': { w: 101.6, h: 152.4, name: '4x6' },
+    '5x7': { w: 127.0, h: 177.8, name: '5x7' },
+    '6x8': { w: 152.4, h: 203.2, name: '6x8' },
+    'a4':  { w: 210.0, h: 297.0, name: 'A4' }
+  };
+
+  let rawImg = null;
+  let fgCanvas = document.createElement('canvas');
+  let userOverrideMask = null;
+  let maskW = 0, maskH = 0;
+
+  let touchTool = 'move';
+  let photoZoom = 1.0;
+  let photoPanX = 0;
+  let photoPanY = 0;
+  let renderDebounce = null;
+  let finalBlobUrl = null;
+  let finalFileName = "Passport_Print_4x6.pdf";
+
+  const photoInput = document.getElementById('photoInput');
+  const passportWindow = document.getElementById('passportWindow');
+  const editedPhotoCanvas = document.getElementById('editedPhotoCanvas');
+  const sheetPreviewCanvas = document.getElementById('sheetPreviewCanvas');
+  const generateBtn = document.getElementById('generateBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusText = document.getElementById('statusText');
+
+  function setTouchTool(mode) {
+    touchTool = mode;
+    document.getElementById('modeMoveBtn').classList.toggle('active-tool', mode === 'move');
+    document.getElementById('modeEraseBgBtn').classList.toggle('active-tool', mode === 'erase_bg');
+    document.getElementById('modeRestoreBtn').classList.toggle('active-tool', mode === 'restore_fg');
+
+    const hint = document.getElementById('interactionHint');
+    if (mode === 'move') {
+      passportWindow.style.cursor = 'grab';
+      hint.innerText = 'Photo ko drag karein ya size slider se chhota/bada karein';
+    } else if (mode === 'erase_bg') {
+      passportWindow.style.cursor = 'crosshair';
+      hint.innerText = 'Jahan wall/background bacha ho wahan ungli pher kar saaf karein';
+    } else {
+      passportWindow.style.cursor = 'crosshair';
+      hint.innerText = 'Agar subject ka koi hissa kat gaya ho to wahan ungli pher kar wapas layein';
+    }
+  }
+
+  function clearBrushEdits() {
+    if (userOverrideMask) userOverrideMask.fill(0);
+    if (rawImg) {
+      rebuildForegroundImage();
+      renderPassportWindow();
+      updateSheetPreview();
+    }
+  }
+
+  function syncOutName() {
+    const t = document.getElementById('outType').value;
+    const pName = PAPER_DIMS[document.getElementById('glossyPaper').value]?.name || 'Sheet';
+    const inp = document.getElementById('outName');
+    const ext = t === 'jpeg' ? '.jpg' : '.pdf';
+    const cleanBase = (inp.value || `Passport_Print_${pName}`).replace(/\.(pdf|jpe?g|png)$/i, '');
+    inp.value = `${cleanBase}${ext}`;
+  }
+
+  function onPrintModeChange() {
+    const isFull = document.getElementById('printMode').value === 'full_page_exact';
+    document.getElementById('copiesWrap').style.display = isFull ? 'none' : 'block';
+    document.getElementById('gapWrap').style.display = isFull ? 'none' : 'block';
+    document.getElementById('customCountWrap').style.display =
+      (!isFull && document.getElementById('copiesPreset').value === 'custom') ? 'block' : 'none';
+    updateSheetPreview();
+  }
+
+  function onCopiesChange() {
+    const v = document.getElementById('copiesPreset').value;
+    document.getElementById('customCountWrap').style.display = v === 'custom' ? 'block' : 'none';
+    updateSheetPreview();
+  }
+
+  function onPassportSizeSelect() {
+    const pDim = PASSPORT_DIMS[document.getElementById('passportSize').value];
+    document.getElementById('frameSpecBadge').innerText = pDim.label;
+
+    const baseWidth = 240;
+    const calcHeight = Math.max(170, Math.min(340, Math.round(baseWidth * (pDim.h / pDim.w))));
+    passportWindow.style.width = `${baseWidth}px`;
+    passportWindow.style.height = `${calcHeight}px`;
+
+    resetPhotoInsideFrame();
+  }
+
+  function resetPhotoInsideFrame() {
+    if (!rawImg) return;
+    const winW = passportWindow.clientWidth || 240;
+    const winH = passportWindow.clientHeight || 308;
+    const fitScale = Math.min(winW / Math.max(1, fgCanvas.width), winH / Math.max(1, fgCanvas.height));
+    photoZoom = +Math.max(0.2, Math.min(2.5, fitScale)).toFixed(2);
+    photoPanX = (winW - fgCanvas.width * photoZoom) / 2;
+    photoPanY = (winH - fgCanvas.height * photoZoom) / 2;
+
+    document.getElementById('photoZoomSlider').value = photoZoom;
+    document.getElementById('photoZoomPct').innerText = `${Math.round(photoZoom * 100)}%`;
+    renderPassportWindow();
+    updateSheetPreview();
+  }
+
+  function setPhotoZoom(val) {
+    if (!rawImg) return;
+    const prevZoom = photoZoom;
+    const nextZoom = Math.max(0.2, Math.min(3.0, parseFloat(val) || 1.0));
+    const winW = passportWindow.clientWidth || 240;
+    const winH = passportWindow.clientHeight || 308;
+    const cx = winW / 2;
+    const cy = winH / 2;
+
+    photoPanX = cx - ((cx - photoPanX) / Math.max(0.05, prevZoom)) * nextZoom;
+    photoPanY = cy - ((cy - photoPanY) / Math.max(0.05, prevZoom)) * nextZoom;
+    photoZoom = +nextZoom.toFixed(2);
+
+    document.getElementById('photoZoomSlider').value = photoZoom;
+    document.getElementById('photoZoomPct').innerText = `${Math.round(photoZoom * 100)}%`;
+    renderPassportWindow();
+    updateSheetPreview();
+  }
+
+  function nudgePhotoZoom(delta) {
+    setPhotoZoom(photoZoom + delta);
+  }
+
+  function nudgePhotoPan(dx, dy) {
+    photoPanX += dx;
+    photoPanY += dy;
+    renderPassportWindow();
+    updateSheetPreview();
+  }
+
+  function applyBrushAtEvent(e) {
+    if (!rawImg || !userOverrideMask) return;
+    const rect = passportWindow.getBoundingClientRect();
+    const vx = e.clientX - rect.left;
+    const vy = e.clientY - rect.top;
+    const fx = Math.round((vx - photoPanX) / Math.max(0.05, photoZoom));
+    const fy = Math.round((vy - photoPanY) / Math.max(0.05, photoZoom));
+    const radius = Math.max(3, Math.round((parseInt(document.getElementById('brushSize').value, 10) || 26) / Math.max(0.25, photoZoom)));
+    const val = touchTool === 'erase_bg' ? 2 : 1;
+
+    const r2 = radius * radius;
+    const minY = Math.max(0, fy - radius);
+    const maxY = Math.min(maskH - 1, fy + radius);
+    const minX = Math.max(0, fx - radius);
+    const maxX = Math.min(maskW - 1, fx + radius);
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - fy;
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - fx;
+        if (dx * dx + dy * dy <= r2) {
+          userOverrideMask[y * maskW + x] = val;
+        }
+      }
+    }
+    rebuildForegroundImage();
+    renderPassportWindow();
+  }
+
+  passportWindow.addEventListener('pointerdown', e => {
+    if (!rawImg) return;
+    e.preventDefault();
+    passportWindow.setPointerCapture(e.pointerId);
+
+    if (touchTool !== 'move') {
+      applyBrushAtEvent(e);
+      const onMoveBrush = mv => applyBrushAtEvent(mv);
+      const onUpBrush = () => {
+        window.removeEventListener('pointermove', onMoveBrush);
+        window.removeEventListener('pointerup', onUpBrush);
+        updateSheetPreview();
+      };
+      window.addEventListener('pointermove', onMoveBrush);
+      window.addEventListener('pointerup', onUpBrush);
+      return;
+    }
+
+    const sx = e.clientX, sy = e.clientY;
+    const ox = photoPanX, oy = photoPanY;
+
+    const onMove = mv => {
+      photoPanX = ox + (mv.clientX - sx);
+      photoPanY = oy + (mv.clientY - sy);
+      renderPassportWindow();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      updateSheetPreview();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  function onBgOrLookChange() {
+    if (!rawImg) return;
+    clearTimeout(renderDebounce);
+    renderDebounce = setTimeout(() => {
+      rebuildForegroundImage();
+      renderPassportWindow();
+      updateSheetPreview();
+    }, 65);
+  }
+
+  function hexToRgb(hex) {
+    const clean = (hex || '#ffffff').replace('#', '');
+    const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+
+  function getEffectiveBgColor() {
+    const mode = document.getElementById('bgMode').value;
+    if (mode === 'remove_white_bg') return '#ffffff';
+    return document.getElementById('bgFillColor').value || '#ffffff';
+  }
+
+  // REAL CLARITY / SHARPENING (Unsharp Mask)
+  function applyUnsharpMask(ed, w, h, amount, alphaMap) {
+    if (amount <= 0.02) return;
+    const src = new Uint8ClampedArray(ed);
+
+    for (let y = 1; y < h - 1; y++) {
+      const rowBase = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const p = rowBase + x;
+        if (alphaMap && alphaMap[p] < 0.45) continue;
+
+        const i = p * 4;
+        let sr = 0, sg = 0, sb = 0, sw = 0;
+
+        for (let dy = -1; dy <= 1; dy++) {
+          const nBase = (y + dy) * w;
+          for (let dx = -1; dx <= 1; dx++) {
+            const np = nBase + (x + dx);
+            let wa = 1;
+            if (alphaMap) {
+              wa = alphaMap[np];
+              if (wa < 0.08) continue;
+            }
+            const ni = np * 4;
+            sr += src[ni]     * wa;
+            sg += src[ni + 1] * wa;
+            sb += src[ni + 2] * wa;
+            sw += wa;
+          }
+        }
+        if (sw <= 0) continue;
+
+        const br = sr / sw, bg = sg / sw, bb = sb / sw;
+        const r = src[i], g = src[i + 1], b = src[i + 2];
+
+        let nr = r + amount * (r - br);
+        let ng = g + amount * (g - bg);
+        let nb2 = b + amount * (b - bb);
+
+        ed[i]     = nr  < 0 ? 0 : nr  > 255 ? 255 : nr;
+        ed[i + 1] = ng  < 0 ? 0 : ng  > 255 ? 255 : ng;
+        ed[i + 2] = nb2 < 0 ? 0 : nb2 > 255 ? 255 : nb2;
+      }
+    }
+  }
+
+  // UPDATED BACKGROUND REMOVER
+  function rebuildForegroundImage() {
+    if (!rawImg) return;
+
+    /* 1. higher working resolution */
+    const maxDim = 1200;
+    const sc = Math.min(1, maxDim / Math.max(rawImg.naturalWidth, rawImg.naturalHeight));
+    const w = Math.max(1, Math.round(rawImg.naturalWidth * sc));
+    const h = Math.max(1, Math.round(rawImg.naturalHeight * sc));
+
+    if (!userOverrideMask || maskW !== w || maskH !== h) {
+      maskW = w;
+      maskH = h;
+      userOverrideMask = new Uint8Array(w * h);
+    }
+
+    /* 2. raw pixels */
+    const rawC = document.createElement('canvas');
+    rawC.width = w; rawC.height = h;
+    const rctx = rawC.getContext('2d', { willReadFrequently: true });
+    rctx.drawImage(rawImg, 0, 0, w, h);
+    const rd = rctx.getImageData(0, 0, w, h).data;
+
+    /* 3. brightness / contrast enhancement */
+    const enhC = document.createElement('canvas');
+    enhC.width = w; enhC.height = h;
+    const ectx = enhC.getContext('2d', { willReadFrequently: true });
+
+    const brVal = parseInt(document.getElementById('brightRange').value, 10);
+    const br = isNaN(brVal) ? 102 : brVal;
+    const sharpVal = parseInt(document.getElementById('sharpRange').value, 10);
+    const sharp = isNaN(sharpVal) ? 45 : sharpVal;
+
+    ectx.save();
+    ectx.filter = `brightness(${br}%) contrast(${100 + Math.round(sharp * 0.14)}%)`;
+    ectx.drawImage(rawImg, 0, 0, w, h);
+    ectx.restore();
+
+    const enhData = ectx.getImageData(0, 0, w, h);
+    const ed = enhData.data;
+
+    fgCanvas.width = w;
+    fgCanvas.height = h;
+    const fctx = fgCanvas.getContext('2d', { willReadFrequently: true });
+
+    const sharpenAmount = Math.min(1.8, sharp / 55);
+
+    const bgMode = document.getElementById('bgMode').value;
+    if (bgMode === 'keep') {
+      applyUnsharpMask(ed, w, h, sharpenAmount, null);
+      fctx.putImageData(enhData, 0, 0);
+      return;
+    }
+
+    const expansion = parseInt(document.getElementById('bgTolerance').value, 10) || 58;
+    const lockPct   = (parseInt(document.getElementById('subjectLock').value, 10) || 65) / 100;
+    const edgeBlend = (parseInt(document.getElementById('edgeFeather').value, 10) || 70) / 100;
+
+    /* 4. background colour samples (INSIDE safe zones to avoid frames) */
+    const samples = [];
+    const pushRegion = (x0, y0, x1, y1) => {
+      x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+      x1 = Math.min(w, Math.round(x1)); y1 = Math.min(h, Math.round(y1));
+      for (let y = y0; y < y1; y += Math.max(1, Math.floor((y1 - y0) / 15))) {
+        for (let x = x0; x < x1; x += Math.max(1, Math.floor((x1 - x0) / 15))) {
+          const i = (y * w + x) * 4;
+          samples.push([rd[i], rd[i + 1], rd[i + 2]]);
+        }
+      }
+    };
+
+    // Move sampling inwards by 15% to skip any white borders/frames
+    const mx = w * 0.15;
+    const my = h * 0.15;
+    pushRegion(mx, my, mx + w * 0.15, my + h * 0.15); 
+    pushRegion(w - mx - w * 0.15, my, w - mx, my + h * 0.15);
+    pushRegion(mx, h * 0.4, mx + w * 0.1, h * 0.6);
+    pushRegion(w - mx - w * 0.1, h * 0.4, w - mx, h * 0.6);
+
+    /* 5. cluster the samples */
+    const clusters = [];
+    for (const [r, g, b] of samples) {
+      let hit = null;
+      for (const c of clusters) {
+        if (Math.hypot(r - c.r, g - c.g, b - c.b) < 30) { hit = c; break; }
+      }
+      if (hit) {
+        hit.r = (hit.r * hit.n + r) / (hit.n + 1);
+        hit.g = (hit.g * hit.n + g) / (hit.n + 1);
+        hit.b = (hit.b * hit.n + b) / (hit.n + 1);
+        hit.n++;
+      } else {
+        clusters.push({ r, g, b, n: 1 });
+      }
+    }
+
+    // Keep top 3 dominant colors
+    clusters.sort((a, b) => b.n - a.n);
+    let bgRefs = clusters.slice(0, 3);
+    if (!bgRefs.length) bgRefs = [{ r: 255, g: 255, b: 255 }];
+
+    const bgDistAt = (p) => {
+      const i = p * 4;
+      const r = rd[i], g = rd[i + 1], b = rd[i + 2];
+      let best = 1e9;
+      for (const c of bgRefs) {
+        const d = Math.hypot(r - c.r, g - c.g, b - c.b);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+
+    /* 6. protected subject zone */
+    const cx = w * 0.5;
+    const cy = h * 0.45;
+    const rx = w * (0.12 + lockPct * 0.22);
+    const ry = h * (0.22 + lockPct * 0.28);
+    const inLock = (x, y) => {
+      if (y < h * 0.06) return false;
+      const nx = (x - cx) / rx;
+      const ny = (y - cy) / ry;
+      return nx * nx + ny * ny <= 1;
+    };
+
+    /* 7. flood fill from borders (Balanced & Safe) */
+    const runFlood = (globalTol, stepTol) => {
+      const mask = new Uint8Array(w * h);
+      const seen = new Uint8Array(w * h);
+      const q = new Int32Array(w * h);
+      let qh = 0, qt = 0;
+      const seedTol = globalTol * 0.9;
+
+      const seed = (x, y) => {
+        const p = y * w + x;
+        if (seen[p]) return;
+        seen[p] = 1;
+        if (userOverrideMask[p] === 1) return;
+        if (userOverrideMask[p] === 2) { mask[p] = 1; q[qt++] = p; return; }
+        if (inLock(x, y)) return;
+        if (bgDistAt(p) <= seedTol) { mask[p] = 1; q[qt++] = p; }
+      };
+
+      for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
+      for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
+
+      while (qh < qt) {
+        const p = q[qh++];
+        const x = p % w;
+        const y = (p - x) / w;
+        const i = p * 4;
+        const pr = rd[i], pg = rd[i + 1], pb = rd[i + 2];
+
+        const nbrs = [
+          x > 0 ? p - 1 : -1,
+          x < w - 1 ? p + 1 : -1,
+          y > 0 ? p - w : -1,
+          y < h - 1 ? p + w : -1
+        ];
+
+        for (const np of nbrs) {
+          if (np < 0 || seen[np]) continue;
+          seen[np] = 1;
+
+          if (userOverrideMask[np] === 1) continue;
+          if (userOverrideMask[np] === 2) { mask[np] = 1; q[qt++] = np; continue; }
+
+          const nx = np % w;
+          const ny = (np - nx) / w;
+          const locked = inLock(nx, ny);
+          const ni = np * 4;
+
+          const localDiff = Math.hypot(rd[ni] - pr, rd[ni + 1] - pg, rd[ni + 2] - pb);
+          const distToBg = bgDistAt(np);
+
+          const allowBg   = locked ? globalTol * 0.6 : globalTol;
+          const allowStep = locked ? stepTol * 0.6 : stepTol;
+
+          if (distToBg <= allowBg && localDiff <= allowStep) {
+            mask[np] = 1;
+            q[qt++] = np;
+          }
+        }
+      }
+
+      for (let p = 0; p < w * h; p++) {
+        if (userOverrideMask[p] === 2) mask[p] = 1;
+        else if (userOverrideMask[p] === 1) mask[p] = 0;
+      }
+
+      let count = 0;
+      for (let p = 0; p < w * h; p++) if (mask[p]) count++;
+      return { mask, count };
+    };
+
+    const totalPx = w * h;
+    // Safe tolerances to prevent eating the shirt
+    const baseGlobal = 12 + expansion * 0.75;
+    const baseStep   = 8 + expansion * 0.22;
+
+    let result = runFlood(baseGlobal, baseStep);
+
+    // Safety Guard: If it ate too much, retry with tighter settings
+    if (result.count > totalPx * 0.85) {
+      result = runFlood(baseGlobal * 0.6, baseStep * 0.6);
+    }
+    // Absolute fail-safe: Do not remove anything if it still ate the person
+    if (result.count > totalPx * 0.95) {
+      result = { mask: new Uint8Array(totalPx), count: 0 };
+    }
+    const bgMask = result.mask;
+
+    /* 8. DEFRINGE: Clean up leftover background near edges */
+    const finalBgMask = new Uint8Array(bgMask);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (bgMask[p] || userOverrideMask[p] === 1) continue;
+
+        let bgNbrs = 0;
+        if (bgMask[p - 1]) bgNbrs++;
+        if (bgMask[p + 1]) bgNbrs++;
+        if (bgMask[p - w]) bgNbrs++;
+        if (bgMask[p + w]) bgNbrs++;
+
+        // If surrounded by bg and close to bg color, eat it
+        if (bgNbrs >= 2 && bgDistAt(p) < baseGlobal * 1.1) {
+          finalBgMask[p] = 1;
+        }
+      }
+    }
+
+    /* 9. alpha map + soft feather */
+    const alphaMap = new Float32Array(totalPx);
+    for (let p = 0; p < totalPx; p++) alphaMap[p] = finalBgMask[p] ? 0 : 1;
+
+    const featherPasses = edgeBlend > 0.05 ? Math.max(1, Math.round(edgeBlend * 3)) : 0;
+    let curAlpha = alphaMap;
+    for (let pass = 0; pass < featherPasses; pass++) {
+      const nextAlpha = new Float32Array(curAlpha);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const p = y * w + x;
+          if (userOverrideMask[p] === 1) { nextAlpha[p] = 1; continue; }
+          if (userOverrideMask[p] === 2) { nextAlpha[p] = 0; continue; }
+
+          const a0 = curAlpha[p];
+          const nSum =
+            curAlpha[p - 1] + curAlpha[p + 1] +
+            curAlpha[p - w] + curAlpha[p + w] +
+            curAlpha[p - w - 1] + curAlpha[p - w + 1] +
+            curAlpha[p + w - 1] + curAlpha[p + w + 1];
+          if (nSum > 0 && nSum < 8) {
+            nextAlpha[p] = a0 * 0.45 + (nSum / 8) * 0.55;
+          }
+        }
+      }
+      curAlpha = nextAlpha;
+    }
+
+    /* 10. apply transparency + colour-spill blending */
+    const targetBg = hexToRgb(getEffectiveBgColor());
+
+    for (let p = 0; p < totalPx; p++) {
+      const idx = p * 4;
+      const a = curAlpha[p];
+      if (a <= 0.02) {
+        ed[idx + 3] = 0;
+      } else if (a < 0.98) {
+        const spillMix = (1 - a) * Math.min(0.85, edgeBlend);
+        ed[idx]     = Math.round(ed[idx]     * (1 - spillMix) + targetBg.r * spillMix);
+        ed[idx + 1] = Math.round(ed[idx + 1] * (1 - spillMix) + targetBg.g * spillMix);
+        ed[idx + 2] = Math.round(ed[idx + 2] * (1 - spillMix) + targetBg.b * spillMix);
+        ed[idx + 3] = Math.round(a * 255);
+      } else {
+        ed[idx + 3] = 255;
+      }
+    }
+
+    /* 11. REAL clarity boost (subject only) */
+    applyUnsharpMask(ed, w, h, sharpenAmount, curAlpha);
+
+    fctx.putImageData(enhData, 0, 0);
+  }
+
+  function renderPassportWindow() {
+    if (!rawImg) return;
+    const winW = passportWindow.clientWidth || 240;
+    const winH = passportWindow.clientHeight || 308;
+    const bgMode = document.getElementById('bgMode').value;
+
+    editedPhotoCanvas.width = winW;
+    editedPhotoCanvas.height = winH;
+    const ctx = editedPhotoCanvas.getContext('2d');
+
+    ctx.fillStyle = bgMode === 'keep' ? '#ffffff' : getEffectiveBgColor();
+    ctx.fillRect(0, 0, winW, winH);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      fgCanvas,
+      photoPanX,
+      photoPanY,
+      fgCanvas.width * photoZoom,
+      fgCanvas.height * photoZoom
+    );
+    ctx.restore();
+  }
+
+  function buildSinglePassportCanvas(dpi = 300) {
+    const pDim = PASSPORT_DIMS[document.getElementById('passportSize').value];
+    const outW = Math.max(60, Math.round((pDim.w / 25.4) * dpi));
+    const outH = Math.max(60, Math.round((pDim.h / 25.4) * dpi));
+
+    const winW = passportWindow.clientWidth || 240;
+    const winH = passportWindow.clientHeight || 308;
+    const scaleX = outW / winW;
+    const scaleY = outH / winH;
+
+    const bgMode = document.getElementById('bgMode').value;
+
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = bgMode === 'keep' ? '#ffffff' : getEffectiveBgColor();
+    ctx.fillRect(0, 0, outW, outH);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      fgCanvas,
+      photoPanX * scaleX,
+      photoPanY * scaleY,
+      fgCanvas.width * photoZoom * scaleX,
+      fgCanvas.height * photoZoom * scaleY
+    );
+    ctx.restore();
+    return c;
+  }
+
+  function computeCenteredSlots(paperMm, photoMm, gapMm, presetVal, customVal, angleDeg) {
+    const rad = (angleDeg * Math.PI) / 180;
+    const cosA = Math.abs(Math.cos(rad));
+    const sinA = Math.abs(Math.sin(rad));
+
+    const rotW = photoMm.w * cosA + photoMm.h * sinA;
+    const rotH = photoMm.w * sinA + photoMm.h * cosA;
+
+    const safeMargin = Math.max(4, gapMm);
+    const stepX = rotW + gapMm;
+    const stepY = rotH + gapMm;
+
+    const maxCols = Math.max(1, Math.floor((paperMm.w - safeMargin * 2 + gapMm) / stepX));
+    const maxRows = Math.max(1, Math.floor((paperMm.h - safeMargin * 2 + gapMm) / stepY));
+    const maxCap = maxCols * maxRows;
+
+    let desired = maxCap;
+    if (presetVal !== 'auto') {
+      desired = presetVal === 'custom'
+        ? Math.max(1, parseInt(customVal, 10) || 1)
+        : (parseInt(presetVal, 10) || 1);
+    }
+    const count = Math.min(desired, maxCap);
+
+    let cols = Math.min(maxCols, count);
+    if (count === 8 && maxCols >= 2 && maxRows >= 4) {
+      cols = 2;
+    } else if (count === 6 && maxCols >= 2 && maxRows >= 3) {
+      cols = 2;
+    } else if (count === 4 && maxCols >= 2 && maxRows >= 2) {
+      cols = 2;
+    } else if (count === 2 && maxCols >= 2) {
+      cols = 2;
+    } else if (count === 1) {
+      cols = 1;
+    }
+    const rows = Math.min(maxRows, Math.ceil(count / cols));
+
+    const totalGridW = cols * rotW + Math.max(0, cols - 1) * gapMm;
+    const totalGridH = rows * rotH + Math.max(0, rows - 1) * gapMm;
+
+    const startX = (paperMm.w - totalGridW) / 2;
+    const startY = (paperMm.h - totalGridH) / 2;
+
+    const slots = [];
+    for (let i = 0; i < count; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      slots.push({
+        cxMm: startX + c * stepX + rotW / 2,
+        cyMm: startY + r * stepY + rotH / 2,
+        wMm: photoMm.w,
+        hMm: photoMm.h
+      });
+    }
+    return { slots, maxCap };
+  }
+
+  function applyBorderStyle(ctx, dw, dh, dpi) {
+    const bStyle = document.getElementById('cutBorderStyle').value;
+    if (bStyle === 'none') return;
+
+    const isBlack = bStyle.startsWith('black');
+    const isThick = bStyle.endsWith('thick');
+
+    ctx.strokeStyle = isBlack ? '#111827' : '#94a3b8';
+    const baseThick = isThick ? 2.4 : 1.0;
+    ctx.lineWidth = Math.max(0.8, (dpi / 150) * baseThick);
+    ctx.strokeRect(-dw / 2, -dh / 2, dw, dh);
+  }
+
+  function renderFinalSheetToCanvas(targetCanvas, dpi = 150) {
+    if (!rawImg) return { count: 0, maxCap: 0 };
+    const pDim = PASSPORT_DIMS[document.getElementById('passportSize').value];
+    const paperDim = PAPER_DIMS[document.getElementById('glossyPaper').value];
+    const printMode = document.getElementById('printMode').value;
+    const angleDeg = parseFloat(document.getElementById('photoAngle').value) || 0;
+    const bgMode = document.getElementById('bgMode').value;
+
+    const pxW = Math.max(200, Math.round((paperDim.w / 25.4) * dpi));
+    const pxH = Math.max(200, Math.round((paperDim.h / 25.4) * dpi));
+    targetCanvas.width = pxW;
+    targetCanvas.height = pxH;
+
+    const ctx = targetCanvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pxW, pxH);
+
+    const singlePhoto = buildSinglePassportCanvas(dpi);
+
+    if (printMode === 'full_page_exact') {
+      ctx.fillStyle = bgMode === 'keep' ? '#ffffff' : getEffectiveBgColor();
+      ctx.fillRect(0, 0, pxW, pxH);
+      ctx.save();
+      ctx.translate(pxW / 2, pxH / 2);
+      ctx.rotate((angleDeg * Math.PI) / 180);
+      const sc = Math.min(pxW / singlePhoto.width, pxH / singlePhoto.height);
+      const dw = singlePhoto.width * sc;
+      const dh = singlePhoto.height * sc;
+      ctx.drawImage(singlePhoto, -dw / 2, -dh / 2, dw, dh);
+      applyBorderStyle(ctx, dw, dh, dpi);
+      ctx.restore();
+      return { count: 1, maxCap: 1 };
+    }
+
+    const gapMm = parseFloat(document.getElementById('gapMm').value) || 3;
+    const presetVal = document.getElementById('copiesPreset').value;
+    const customVal = document.getElementById('customCount').value;
+
+    const { slots, maxCap } = computeCenteredSlots(paperDim, pDim, gapMm, presetVal, customVal, angleDeg);
+    const mmToPxX = pxW / paperDim.w;
+    const mmToPxY = pxH / paperDim.h;
+    const rad = (angleDeg * Math.PI) / 180;
+
+    slots.forEach(s => {
+      const cx = s.cxMm * mmToPxX;
+      const cy = s.cyMm * mmToPxY;
+      const dw = s.wMm * mmToPxX;
+      const dh = s.hMm * mmToPxY;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rad);
+      ctx.drawImage(singlePhoto, -dw / 2, -dh / 2, dw, dh);
+      applyBorderStyle(ctx, dw, dh, dpi);
+      ctx.restore();
+    });
+
+    return { count: slots.length, maxCap };
+  }
+
+  function updateSheetPreview() {
+    if (!rawImg) return;
+    const info = renderFinalSheetToCanvas(sheetPreviewCanvas, 120);
+    const paperName = PAPER_DIMS[document.getElementById('glossyPaper').value].name;
+    document.getElementById('sheetCountBadge').innerText = `${info.count} Photo(s) (Max ${info.maxCap} on ${paperName})`;
+    document.getElementById('infoText').innerText = `${paperName} • ${info.count} photo(s) • Centered`;
+  }
+
+  photoInput.addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    downloadBtn.style.display = 'none';
+    const paperName = PAPER_DIMS[document.getElementById('glossyPaper').value].name;
+    document.getElementById('outName').value =
+      `Passport_Print_${paperName}.${document.getElementById('outType').value === 'jpeg' ? 'jpg' : 'pdf'}`;
+
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      rawImg = img;
+      userOverrideMask = null;
+      setTouchTool('move');
+      document.getElementById('frameEditorWrap').style.display = 'flex';
+      document.getElementById('sheetWrap').style.display = 'flex';
+      document.getElementById('resetPhotoPosBtn').disabled = false;
+      generateBtn.disabled = false;
+      statusText.innerText = `Photo loaded: ${f.name}`;
+      rebuildForegroundImage();
+      onPassportSizeSelect();
+    };
+    img.src = url;
+  });
+
+  async function generateFinalOutput() {
+    if (!rawImg) return;
+    generateBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Generating 300 DPI print file...';
+
+    try {
+      const outType = document.getElementById('outType').value;
+      const paperDim = PAPER_DIMS[document.getElementById('glossyPaper').value];
+      const hiCanvas = document.createElement('canvas');
+      const info = renderFinalSheetToCanvas(hiCanvas, 300);
+
+      if (finalBlobUrl) URL.revokeObjectURL(finalBlobUrl);
+
+      if (outType === 'jpeg') {
+        const blob = await new Promise(r => hiCanvas.toBlob(r, 'image/jpeg', 0.95));
+        finalBlobUrl = URL.createObjectURL(blob);
+        let fn = (document.getElementById('outName').value || `Passport_Print_${paperDim.name}.jpg`).trim();
+        if (!/\.jpe?g$/i.test(fn)) fn = fn.replace(/\.pdf$/i, '') + '.jpg';
+        finalFileName = fn;
+      } else {
+        const { PDFDocument } = PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        const ptW = (paperDim.w / 25.4) * 72;
+        const ptH = (paperDim.h / 25.4) * 72;
+
+        const jpgBytes = new Uint8Array(await (await fetch(hiCanvas.toDataURL('image/jpeg', 0.95))).arrayBuffer());
+        const emb = await pdfDoc.embedJpg(jpgBytes);
+        const page = pdfDoc.addPage([ptW, ptH]);
+        page.drawImage(emb, { x: 0, y: 0, width: ptW, height: ptH });
+
+        const outBytes = await pdfDoc.save({ useObjectStreams: true });
+        finalBlobUrl = URL.createObjectURL(new Blob([outBytes], { type: 'application/pdf' }));
+        let fn = (document.getElementById('outName').value || `Passport_Print_${paperDim.name}.pdf`).trim();
+        if (!fn.toLowerCase().endsWith('.pdf')) fn += '.pdf';
+        finalFileName = fn;
+      }
+
+      statusText.innerText = `Ready! ${info.count} photo(s) on ${paperDim.name}.`;
+      downloadBtn.style.display = 'block';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      generateBtn.disabled = false;
+    }
+  }
+
+  function downloadFinal() {
+    if (!finalBlobUrl) return;
+    const a = document.createElement('a');
+    a.href = finalBlobUrl;
+    a.download = finalFileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+</script>
+</body>
+</html>

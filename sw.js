@@ -1,24 +1,4 @@
-const CACHE_NAME = 'atoz-pos-pwa-v8';
-const ASSETS = ['./', './index.html', './manifest.webmanifest'];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('firebasedatabase.app') || event.request.url.includes('firebaseio.com')) return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
+const C='kt-v3',F=["./", "sync.js", "lib/firebase-app-compat.js", "lib/firebase-auth-compat.js", "lib/firebase-firestore-compat.js", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "lib/pdf.worker.min.js", "lib/pdf.min.js", "lib/pdf-lib.min.js", "lib/jszip.min.js", "tools/merge.html", "tools/spread.html", "tools/cutter.html", "tools/editor.html", "tools/compress.html", "tools/numbers.html", "tools/watermark.html", "tools/password.html", "tools/sign.html", "tools/index-link.html", "tools/social.html", "tools/book.html", "tools/book-batch.html", "tools/img2pdf.html", "tools/pdf2img.html", "tools/scanner.html", "tools/restore.html", "tools/img-compress.html", "tools/img-merge.html", "tools/passport.html", "tools/qr-card.html"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('kt-')&&x!=C).map(x=>caches.delete(x))))));
+self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))));

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF to Image Converter Pro</title>
+  
+  <!-- Mozilla PDF.js Library for Rendering -->
+  <script src="../lib/pdf.min.js"></script>
+  <!-- JSZip Library for Downloading All as ZIP -->
+  <script src="../lib/jszip.min.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 850px; margin: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 18px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 6px 0; font-size: 20px; color: #4fc3f7; }
+    .sub { margin: 0 0 15px 0; font-size: 13px; color: #9aa5b1; line-height: 1.5; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field label { display: block; font-size: 12px; color: #9aa5b1; margin-bottom: 5px; font-weight: bold; }
+    .field select, .field input[type="text"], .field input[type="number"], .field input[type="file"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 10px; border-radius: 8px; font-size: 14px; outline: none; transition: 0.2s;
+    }
+    .field input[type="file"] { border: 1px dashed #4fc3f7; cursor: pointer; }
+    .field input:focus, .field select:focus { border-color: #4fc3f7; }
+    
+    .field .hint { display: block; font-size: 11px; color: #6c7a89; margin-top: 4px; }
+
+    .btn {
+      background: #262d38; color: #fff; border: 1px solid #3c4657;
+      padding: 12px 16px; border-radius: 8px; font-size: 15px; font-weight: bold;
+      cursor: pointer; transition: 0.15s; width: 100%; margin-top: 15px;
+    }
+    .btn:hover:not(:disabled) { background: #343e4e; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary { background: #0288d1; border-color: #039be5; }
+    .btn.primary:hover:not(:disabled) { background: #039be5; }
+    .btn.success { background: #2e7d32; border-color: #4caf50; }
+    .btn.success:hover:not(:disabled) { background: #388e3c; }
+
+    .status-box {
+      margin-top: 15px; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: bold;
+      text-align: center; background: #262d38; color: #9aa5b1; display: none;
+    }
+
+    .progress-bar-wrap {
+      width: 100%; background: #14171d; border-radius: 10px; margin-top: 10px; display: none; overflow: hidden; height: 10px;
+    }
+    .progress-bar {
+      height: 100%; background: #00e676; width: 0%; transition: width 0.3s;
+    }
+
+    /* Output Gallery Area */
+    .output-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
+    
+    .img-card {
+      background: #14171d; border: 1px solid #2e3646; border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; gap: 10px; text-align: center;
+    }
+    .img-card img { width: 100%; height: 200px; object-fit: contain; background: #000; border-radius: 4px; }
+    .img-card .btn { margin-top: 0; padding: 8px; font-size: 13px; background: #0277bd; border-color: #039be5; }
+    .img-card .btn:hover { background: #039be5; }
+    
+    .file-name { font-size: 13px; color: #cbd2d9; font-weight: bold; display: flex; justify-content: space-between; align-items: center; padding: 0 5px; }
+    .file-size { font-size: 11px; color: #4fc3f7; background: #0277bd33; padding: 2px 6px; border-radius: 4px; }
+
+    /* Download All Button in Header */
+    .btn-zip { width: auto; margin-top: 0; padding: 8px 16px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Control Card -->
+  <div class="card">
+    <h1>🖼️ PDF to Image Converter Pro</h1>
+    <p class="sub">PDF pages ko custom range me JPG, PNG ya WebP me convert karein. Original, Grayscale ya Black & White mode select karein.</p>
+
+    <div class="field">
+      <label>1. PDF File Select Karein:</label>
+      <input type="file" id="pdfInput" accept="application/pdf" />
+    </div>
+
+    <div class="grid-3" style="margin-top: 12px;">
+      <div class="field">
+        <label>Image Format:</label>
+        <select id="imgFormat">
+          <option value="image/jpeg" selected>JPG (.jpg)</option>
+          <option value="image/png">PNG (.png)</option>
+          <option value="image/webp">WebP (.webp)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Quality / DPI:</label>
+        <select id="imgQuality">
+          <option value="1.0">Standard (72 DPI)</option>
+          <option value="1.5">Medium (108 DPI)</option>
+          <option value="2.0" selected>High (144 DPI)</option>
+          <option value="3.0">Very High (216 DPI)</option>
+          <option value="4.0">Print Quality (300 DPI)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Color Mode:</label>
+        <select id="colorMode">
+          <option value="original" selected>Original Colors</option>
+          <option value="grayscale">Grayscale (Black & White shades)</option>
+          <option value="bw">Pure Black & White (Binarization)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- NEW PAGE SELECTION LOGIC -->
+    <div class="grid-2" style="margin-top: 12px;">
+      <div class="field">
+        <label>Pages to Convert:</label>
+        <select id="pageSelectType" onchange="togglePageRangeInput()">
+          <option value="all" selected>All Pages</option>
+          <option value="odd">Odd Pages (1, 3, 5...)</option>
+          <option value="even">Even Pages (2, 4, 6...)</option>
+          <option value="custom">Custom Range (Manual)</option>
+        </select>
+      </div>
+      <div class="field" id="customRangeWrap" style="display: none;">
+        <label>Custom Page Range:</label>
+        <input type="text" id="pageRange" placeholder="e.g. 1-3, 5, 8-10" />
+        <span class="hint">Comma (,) se alag karein aur range ke liye dash (-) use karein.</span>
+      </div>
+    </div>
+
+    <button type="button" id="convertBtn" class="btn primary" onclick="convertPDF()" disabled>⚡ Convert to Images</button>
+    
+    <div class="status-box" id="statusBox"></div>
+    
+    <div class="progress-bar-wrap" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- Output Card -->
+  <div class="card" id="outputCard" style="display: none;">
+    <div class="output-header">
+      <div>
+        <strong style="font-size: 16px; color: #4fc3f7;">Converted Images</strong>
+        <div id="totalImagesText" style="font-size: 12px; color: #9aa5b1; margin-top: 4px;"></div>
+      </div>
+      <!-- DOWNLOAD ALL BUTTON WITH SIZE -->
+      <button type="button" id="zipBtn" class="btn success btn-zip" onclick="downloadAllAsZip()">
+        📦 Download All (ZIP)
+      </button>
+    </div>
+    <div class="gallery" id="imageGallery">
+      <!-- Images will be injected here -->
+    </div>
+  </div>
+</div>
+
+<script>
+  // Set up PDF.js Worker
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+
+  let pdfFile = null;
+  let originalFileName = "";
+  let generatedImages = []; 
+  let totalSizeBytes = 0;
+
+  const pdfInput = document.getElementById('pdfInput');
+  const convertBtn = document.getElementById('convertBtn');
+  const statusBox = document.getElementById('statusBox');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const outputCard = document.getElementById('outputCard');
+  const imageGallery = document.getElementById('imageGallery');
+  const zipBtn = document.getElementById('zipBtn');
+
+  // Helper function to format bytes to KB/MB
+  function formatBytes(bytes, decimals = 1) {
+    if (bytes === 0) return '0 KB';
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+  }
+
+  // Toggle Custom Range Input
+  function togglePageRangeInput() {
+    const type = document.getElementById('pageSelectType').value;
+    document.getElementById('customRangeWrap').style.display = (type === 'custom') ? 'block' : 'none';
+  }
+
+  // File Load Event
+  pdfInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    pdfFile = file;
+    originalFileName = file.name.replace('.pdf', '');
+    
+    statusBox.style.display = 'block';
+    statusBox.style.background = '#262d38';
+    statusBox.style.color = '#9aa5b1';
+    statusBox.innerHTML = "PDF load ho rahi hai...";
+    
+    convertBtn.disabled = true;
+    outputCard.style.display = 'none';
+    imageGallery.innerHTML = '';
+    generatedImages = [];
+    totalSizeBytes = 0;
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      
+      statusBox.style.background = '#2e7d3233';
+      statusBox.style.color = '#00e676';
+      statusBox.innerHTML = `✅ PDF Loaded! Total Pages: ${pdf.numPages}`;
+      
+      convertBtn.disabled = false;
+    } catch (err) {
+      statusBox.style.background = '#d32f2f33';
+      statusBox.style.color = '#ef5350';
+      statusBox.innerHTML = `❌ Error: Yeh valid PDF nahi hai ya password protected hai. (${err.message})`;
+      pdfFile = null;
+    }
+  });
+
+  // Page Logic (All, Odd, Even, Custom)
+  function getPagesToConvert(maxPages) {
+    const type = document.getElementById('pageSelectType').value;
+    const pages = [];
+
+    if (type === 'all') {
+      for (let i = 1; i <= maxPages; i++) pages.push(i);
+    } else if (type === 'odd') {
+      for (let i = 1; i <= maxPages; i += 2) pages.push(i);
+    } else if (type === 'even') {
+      for (let i = 2; i <= maxPages; i += 2) pages.push(i);
+    } else if (type === 'custom') {
+      const rangeStr = document.getElementById('pageRange').value;
+      if (!rangeStr || rangeStr.trim() === "") return []; // Empty custom range
+      
+      const parts = rangeStr.split(',');
+      for (let part of parts) {
+        part = part.trim();
+        if (!part) continue;
+
+        if (part.includes('-')) {
+          const [startStr, endStr] = part.split('-');
+          let start = parseInt(startStr, 10);
+          let end = parseInt(endStr, 10);
+          if (isNaN(start) || isNaN(end)) continue;
+          if (start > end) [start, end] = [end, start];
+          
+          start = Math.max(1, start);
+          end = Math.min(maxPages, end);
+          for (let i = start; i <= end; i++) pages.push(i);
+        } else {
+          const page = parseInt(part, 10);
+          if (!isNaN(page) && page >= 1 && page <= maxPages) pages.push(page);
+        }
+      }
+    }
+    
+    // Remove duplicates and sort
+    return [...new Set(pages)].sort((a, b) => a - b);
+  }
+
+  // Color Processing
+  function applyColorMode(ctx, width, height, mode) {
+    if (mode === 'original') return;
+
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (mode === 'grayscale') {
+        data[i] = data[i + 1] = data[i + 2] = gray;
+      } else if (mode === 'bw') {
+        const val = gray > 128 ? 255 : 0;
+        data[i] = data[i + 1] = data[i + 2] = val;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  // MAIN CONVERSION LOGIC
+  async function convertPDF() {
+    if (!pdfFile) return;
+
+    convertBtn.disabled = true;
+    convertBtn.innerText = "⏳ Converting... Please wait...";
+    statusBox.style.display = 'block';
+    statusBox.style.background = '#262d38';
+    statusBox.style.color = '#9aa5b1';
+    statusBox.innerHTML = "PDF pages ko images me convert kiya ja raha hai...";
+    
+    progressWrap.style.display = 'block';
+    progressBar.style.width = '0%';
+    outputCard.style.display = 'none';
+    imageGallery.innerHTML = '';
+    generatedImages = [];
+    totalSizeBytes = 0;
+
+    const format = document.getElementById('imgFormat').value;
+    const scale = parseFloat(document.getElementById('imgQuality').value);
+    const colorMode = document.getElementById('colorMode').value;
+    const ext = format === 'image/jpeg' ? '.jpg' : format === 'image/png' ? '.png' : '.webp';
+
+    try {
+      const arrayBuffer = await pdfFile.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const totalPages = pdf.numPages;
+      
+      const pagesToConvert = getPagesToConvert(totalPages);
+
+      if (pagesToConvert.length === 0) {
+        throw new Error("Koi valid page select nahi kiya gaya. Range check karein.");
+      }
+
+      const totalToConvert = pagesToConvert.length;
+
+      for (let idx = 0; idx < totalToConvert; idx++) {
+        const pageNum = pagesToConvert[idx];
+        
+        const percent = Math.round(((idx + 1) / totalToConvert) * 100);
+        progressBar.style.width = `${percent}%`;
+        statusBox.innerHTML = `Page ${pageNum} process ho raha hai... (${idx + 1} / ${totalToConvert})`;
+
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: scale });
+        
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        if (format === 'image/jpeg') {
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        await page.render({ canvasContext: context, viewport: viewport }).promise;
+        applyColorMode(context, canvas.width, canvas.height, colorMode);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, format, 0.95));
+        const url = URL.createObjectURL(blob);
+
+        // Track total size for ZIP estimation
+        totalSizeBytes += blob.size;
+
+        const fileName = `${originalFileName}_Page_${pageNum}${ext}`;
+        generatedImages.push({ name: fileName, blob: blob });
+
+        // Create UI Card WITH SIZE
+        const card = document.createElement('div');
+        card.className = 'img-card';
+        card.innerHTML = `
+          <img src="${url}" alt="Page ${pageNum}" />
+          <div class="file-name">
+            <span>Page ${pageNum}</span>
+            <span class="file-size">${formatBytes(blob.size)}</span>
+          </div>
+          <a href="${url}" download="${fileName}" class="btn" style="text-decoration:none; display:block;">⬇️ Download</a>
+        `;
+        imageGallery.appendChild(card);
+      }
+
+      // Finish
+      progressBar.style.width = '100%';
+      statusBox.style.background = '#2e7d3233';
+      statusBox.style.color = '#00e676';
+      statusBox.innerHTML = `✅ Success! ${totalToConvert} image(s) convert ho gayi hain.`;
+      
+      document.getElementById('totalImagesText').innerText = `Total: ${totalToConvert} images | Est. Size: ${formatBytes(totalSizeBytes)}`;
+      
+      // Update ZIP Button Text with size
+      zipBtn.innerHTML = `📦 Download All (${formatBytes(totalSizeBytes)})`;
+      
+      outputCard.style.display = 'block';
+
+    } catch (err) {
+      statusBox.style.background = '#d32f2f33';
+      statusBox.style.color = '#ef5350';
+      statusBox.innerHTML = `❌ Error: Conversion fail ho gaya. (${err.message})`;
+    } finally {
+      convertBtn.disabled = false;
+      convertBtn.innerText = "⚡ Convert to Images";
+      setTimeout(() => { progressWrap.style.display = 'none'; }, 2000);
+    }
+  }
+
+  // DOWNLOAD ALL AS ZIP
+  async function downloadAllAsZip() {
+    if (generatedImages.length === 0) return;
+
+    zipBtn.disabled = true;
+    zipBtn.innerHTML = "⏳ Zipping...";
+    
+    try {
+      const zip = new JSZip();
+      
+      for (const img of generatedImages) {
+        zip.file(img.name, img.blob);
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      
+      // Show actual ZIP size (since compression might change it)
+      const actualZipSize = zipBlob.size;
+      
+      const zipUrl = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = zipUrl;
+      a.download = `${originalFileName}_Images.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
+      
+      zipBtn.innerHTML = `✅ Saved! (${formatBytes(actualZipSize)})`;
+      setTimeout(() => {
+        zipBtn.innerHTML = `📦 Download All (${formatBytes(actualZipSize)})`;
+        zipBtn.disabled = false;
+      }, 3000);
+
+    } catch (err) {
+      alert("ZIP creation fail ho gaya: " + err.message);
+      zipBtn.innerHTML = `📦 Download All (${formatBytes(totalSizeBytes)})`;
+      zipBtn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

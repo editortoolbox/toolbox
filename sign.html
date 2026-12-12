@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF Form Filler & Signer Studio</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; display: flex; flex-direction: column; min-height: 100vh; }
+
+    header {
+      background: #0f1217; padding: 10px 12px; border-bottom: 1px solid #2a313d;
+      display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 60;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    h1 { margin: 0; font-size: 16px; color: #4fc3f7; }
+
+    .toolbar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    input[type="file"] {
+      background: #1e242e; color: #fff; border: 1px solid #4fc3f7; padding: 4px 6px;
+      border-radius: 6px; font-size: 12px; max-width: 205px;
+    }
+    button {
+      background: #262d38; color: #fff; border: 1px solid #3c4657; padding: 7px 9px;
+      border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { background: #343e4e; }
+    button.tool-active { background: #0288d1; border-color: #29b6f6; color: #fff; }
+    button.success { background: #2e7d32; border-color: #43a047; }
+    button.danger { background: #c62828; border-color: #e53935; }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .style-bar {
+      background: #1b2029; padding: 6px 12px; border-bottom: 1px solid #2a313d;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #9aa5b1;
+    }
+    .style-bar input[type="number"] {
+      width: 52px; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 4px; border-radius: 5px; font-size: 12px; text-align: center;
+    }
+    .style-bar input[type="color"] {
+      width: 28px; height: 24px; border: none; background: transparent; cursor: pointer; padding: 0;
+    }
+
+    /* Fine-tune Nudge D-Pad */
+    .nudge-group {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #14171d; padding: 3px 6px; border-radius: 6px; border: 1px solid #2e3646;
+    }
+    .nudge-group button {
+      padding: 6px 11px; font-size: 15px; line-height: 1; background: #262d38;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+
+    .workspace { display: flex; flex-direction: column; gap: 12px; padding: 12px; flex: 1; }
+    .viewer {
+      display: flex; justify-content: center; align-items: flex-start;
+      background: #1e232c; padding: 10px; border-radius: 8px; overflow: auto;
+    }
+    .canvas-box {
+      position: relative; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+      user-select: none; -webkit-user-select: none;
+    }
+    canvas#pdfCanvas { display: block; max-width: 100%; height: auto; }
+
+    /* Placed Form Elements Overlay */
+    .placed-item {
+      position: absolute; transform: translate(-50%, -50%);
+      border: 1.5px dashed #0288d1; background: rgba(2, 136, 209, 0.08);
+      padding: 2px 5px; border-radius: 3px; cursor: move; touch-action: none;
+      display: flex; align-items: center; gap: 4px; z-index: 20; white-space: nowrap;
+    }
+    .placed-item.selected {
+      border: 2px solid #ff9800; background: rgba(255, 152, 0, 0.16); z-index: 30;
+    }
+    .placed-item .del-tag {
+      background: #c62828; color: #fff; border-radius: 50%; width: 26px; height: 26px;
+      font-size: 16px; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+      cursor: pointer; margin-left: 3px; font-weight: bold;
+    }
+    .placed-item img { display: block; pointer-events: none; }
+
+    /* Interactive AcroForm Fields Panel */
+    .acro-panel {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 12px;
+      max-width: 680px; width: 100%; margin: auto; display: none;
+    }
+    .acro-panel h3 { margin: 0 0 8px 0; font-size: 14px; color: #4fc3f7; }
+    .acro-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (max-width: 500px) { .acro-grid { grid-template-columns: 1fr; } }
+    .acro-field {
+      background: #14171d; padding: 8px; border-radius: 6px; border: 1px solid #2e3646;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .acro-field label { font-size: 11px; color: #9aa5b1; }
+    .acro-field input[type="text"], .acro-field select {
+      background: #1e232d; border: 1px solid #3c4657; color: #fff; padding: 6px; border-radius: 4px; font-size: 13px;
+    }
+
+    /* Modals */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+      justify-content: center; align-items: center; z-index: 100; padding: 14px;
+    }
+    .modal-box {
+      background: #1e232d; border: 1px solid #4fc3f7; border-radius: 12px;
+      padding: 16px; width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-box h3 { margin: 0; font-size: 16px; color: #4fc3f7; }
+    .modal-box input[type="text"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 9px; border-radius: 6px; font-size: 14px; direction: auto;
+    }
+    canvas#sigPad {
+      background: #ffffff; border-radius: 8px; width: 100%; height: 140px;
+      touch-action: none; cursor: crosshair; border: 2px solid #4fc3f7;
+    }
+    .stamp-import-box {
+      background: #14171d; border: 1px dashed #4fc3f7; border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .stamp-import-box label { font-size: 11px; color: #9aa5b1; }
+    .stamp-preview-img {
+      max-height: 70px; max-width: 100%; object-fit: contain; margin: auto;
+      background: #fff; padding: 4px; border-radius: 4px; display: none;
+    }
+    .modal-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal-btns button { flex: 1; padding: 9px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="top-bar">
+    <h1>📝 PDF Form Filler & Signer</h1>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
+  </div>
+  <div class="toolbar">
+    <button type="button" id="prevBtn" disabled>◀</button>
+    <input type="number" id="pgInput" min="1" style="width:48px; text-align:center; background:#14171d; border:1px solid #3c4657; color:#fff; padding:6px; border-radius:6px; font-size:12px;" disabled />
+    <span id="pgTotal" style="font-size:12px;">/ 0</span>
+    <button type="button" id="nextBtn" disabled>▶</button>
+
+    <button type="button" id="toolText" class="tool-active" disabled>🔤 Text</button>
+    <button type="button" id="toolCheck" disabled>✔️ Tick</button>
+    <button type="button" id="toolCross" disabled>✖️ Cross</button>
+    <button type="button" id="toolDate" disabled>📅 Date</button>
+    <button type="button" id="toolSign" disabled>✍️ Sign / Stamp</button>
+    <button type="button" id="saveBtn" class="success" disabled>💾 Save PDF</button>
+  </div>
+</header>
+
+<div class="style-bar">
+  <span>Size: <input type="number" id="fontSizeInp" value="14" min="4" max="150" /></span>
+  <span>Color: <input type="color" id="colorInp" value="#0d47a1" /></span>
+
+  <span class="nudge-group" title="Fine Position Nudge">
+    <button type="button" id="nudgeLeft" title="Left">◀</button>
+    <button type="button" id="nudgeUp" title="Up">▲</button>
+    <button type="button" id="nudgeDown" title="Down">▼</button>
+    <button type="button" id="nudgeRight" title="Right">▶</button>
+  </span>
+
+  <span class="nudge-group" title="Size Smaller / Bigger">
+    <button type="button" id="sizeMinus" title="Smaller">➖</button>
+    <span style="font-size:11px;">Size</span>
+    <button type="button" id="sizePlus" title="Bigger">➕</button>
+  </span>
+
+  <button type="button" id="delSelBtn" class="danger" title="Delete selected">❌ Delete</button>
+
+  <span style="margin-left:auto;" id="statusText">Ready</span>
+</div>
+
+<div class="workspace">
+  <div class="acro-panel" id="acroPanel">
+    <h3>Fillable Form Fields</h3>
+    <div class="acro-grid" id="acroGrid"></div>
+  </div>
+
+  <div class="viewer">
+    <div class="canvas-box" id="canvasBox" style="display:none;">
+      <canvas id="pdfCanvas"></canvas>
+      <div id="itemsLayer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Text Input Modal -->
+<div class="modal" id="textModal">
+  <div class="modal-box">
+    <h3>Enter Text</h3>
+    <input type="text" id="textValueInp" placeholder="Type here..." dir="auto" />
+    <div class="modal-btns">
+      <button type="button" id="cancelTextBtn">Cancel</button>
+      <button type="button" id="confirmTextBtn" class="tool-active">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Signature & Stamp Import Modal -->
+<div class="modal" id="sigModal">
+  <div class="modal-box">
+    <h3>Signature / Stamp Image</h3>
+
+    <div class="stamp-import-box">
+      <label>Import Stamp / Signature Image (PNG / JPG):</label>
+      <input type="file" id="stampFileInp" accept="image/*" style="max-width:100%; border-color:#4fc3f7;" />
+      <label style="display:flex; align-items:center; gap:5px; cursor:pointer; color:#cbd2d9;">
+        <input type="checkbox" id="removeWhiteBg" checked /> Transparent White Background
+      </label>
+      <img id="stampPreviewImg" class="stamp-preview-img" alt="Stamp Preview" />
+    </div>
+
+    <div style="font-size:11px; color:#9aa5b1;">Or Draw Signature:</div>
+    <canvas id="sigPad" width="350" height="140"></canvas>
+
+    <div class="modal-btns">
+      <button type="button" id="clearSigBtn" class="danger">Clear</button>
+      <button type="button" id="cancelSigBtn">Cancel</button>
+      <button type="button" id="confirmSigBtn" class="tool-active">Place</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  }
+
+  let pdfBytes = null, pdfDocJS = null, totalPages = 0, currPage = 1;
+  let activeTool = 'text';
+  let placedItems = [];
+  let selectedId = null, pendingPos = { x: 0.5, y: 0.5 }, origFileName = "Filled_Form.pdf";
+  let acroFieldsData = [];
+  let importedStampDataUrl = null;
+  let rawImportedImage = null;
+
+  const pdfInput = document.getElementById('pdfInput');
+  const canvasBox = document.getElementById('canvasBox');
+  const canvas = document.getElementById('pdfCanvas');
+  const ctx = canvas.getContext('2d');
+  const itemsLayer = document.getElementById('itemsLayer');
+  const pgInput = document.getElementById('pgInput');
+  const saveBtn = document.getElementById('saveBtn');
+  const statusText = document.getElementById('statusText');
+
+  const toolButtons = {
+    text: document.getElementById('toolText'),
+    check: document.getElementById('toolCheck'),
+    cross: document.getElementById('toolCross'),
+    date: document.getElementById('toolDate'),
+    sign: document.getElementById('toolSign')
+  };
+
+  Object.entries(toolButtons).forEach(([key, btn]) => {
+    btn.addEventListener('click', () => {
+      activeTool = key;
+      Object.values(toolButtons).forEach(b => b.classList.remove('tool-active'));
+      btn.classList.add('tool-active');
+    });
+  });
+
+  // Fine-tune nudge step (0.004 = ~2.4pt on A4)
+  const NUDGE_STEP = 0.004;
+  function nudgeSelected(dx, dy) {
+    const it = placedItems.find(x => x.id === selectedId && x.page === currPage);
+    if (!it) return;
+    it.xRatio = Math.max(0.01, Math.min(0.99, it.xRatio + dx));
+    it.yRatio = Math.max(0.01, Math.min(0.99, it.yRatio + dy));
+    renderOverlays();
+  }
+
+  // Press once = one step, press and hold = keeps repeating
+  function holdRepeat(id, fn) {
+    const b = document.getElementById(id);
+    let t = null, iv = null;
+    const stop = () => { clearTimeout(t); clearInterval(iv); t = iv = null; };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      fn();
+      t = setTimeout(() => { iv = setInterval(fn, 45); }, 380);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  holdRepeat('nudgeLeft',  () => nudgeSelected(-NUDGE_STEP, 0));
+  holdRepeat('nudgeRight', () => nudgeSelected(NUDGE_STEP, 0));
+  holdRepeat('nudgeUp',    () => nudgeSelected(0, -NUDGE_STEP));
+  holdRepeat('nudgeDown',  () => nudgeSelected(0, NUDGE_STEP));
+
+  function resizeSelected(delta) {
+    const it = placedItems.find(x => x.id === selectedId && x.page === currPage);
+    if (!it) return;
+    it.size = Math.max(4, Math.min(150, it.size + delta));
+    document.getElementById('fontSizeInp').value = it.size;
+    renderOverlays();
+  }
+  holdRepeat('sizeMinus', () => resizeSelected(-1));
+  holdRepeat('sizePlus',  () => resizeSelected(1));
+
+  function deleteSelected() {
+    if (!selectedId) return;
+    placedItems = placedItems.filter(x => x.id !== selectedId);
+    selectedId = null;
+    renderOverlays();
+  }
+  document.getElementById('delSelBtn').addEventListener('click', deleteSelected);
+
+  window.addEventListener('keydown', e => {
+    if (!selectedId || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); nudgeSelected(-NUDGE_STEP, 0); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); nudgeSelected(NUDGE_STEP, 0); }
+    if (e.key === 'ArrowUp')    { e.preventDefault(); nudgeSelected(0, -NUDGE_STEP); }
+    if (e.key === 'ArrowDown')  { e.preventDefault(); nudgeSelected(0, NUDGE_STEP); }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); }
+  });
+
+  pdfInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origFileName = file.name.replace(/\.pdf$/i, '') + '_Filled.pdf';
+    statusText.innerText = 'Loading...';
+
+    try {
+      pdfBytes = new Uint8Array(await file.arrayBuffer());
+      pdfDocJS = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      totalPages = pdfDocJS.numPages;
+      currPage = 1;
+      placedItems = [];
+      selectedId = null;
+
+      await detectAcroFormFields();
+
+      canvasBox.style.display = 'block';
+      ['prevBtn', 'nextBtn', 'pgInput', 'toolText', 'toolCheck', 'toolCross', 'toolDate', 'toolSign', 'saveBtn'].forEach(id => {
+        document.getElementById(id).disabled = false;
+      });
+      statusText.innerText = file.name;
+      renderPage(currPage);
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    }
+  });
+
+  async function detectAcroFormFields() {
+    acroFieldsData = [];
+    const panel = document.getElementById('acroPanel');
+    const grid = document.getElementById('acroGrid');
+    grid.innerHTML = '';
+
+    try {
+      const { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown } = PDFLib;
+      const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+      const form = doc.getForm();
+      const fields = form.getFields();
+
+      fields.forEach(f => {
+        const name = f.getName();
+        if (f instanceof PDFTextField) {
+          acroFieldsData.push({ name, type: 'text', value: f.getText() || '' });
+        } else if (f instanceof PDFCheckBox) {
+          acroFieldsData.push({ name, type: 'checkbox', value: f.isChecked() });
+        } else if (f instanceof PDFDropdown) {
+          acroFieldsData.push({ name, type: 'dropdown', options: f.getOptions(), value: (f.getSelected()[0] || '') });
+        }
+      });
+
+      if (acroFieldsData.length > 0) {
+        panel.style.display = 'block';
+        acroFieldsData.forEach((item, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'acro-field';
+          wrap.innerHTML = `<label>${item.name}</label>`;
+          if (item.type === 'text') {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.value = item.value;
+            inp.addEventListener('input', () => { acroFieldsData[idx].value = inp.value; });
+            wrap.appendChild(inp);
+          } else if (item.type === 'checkbox') {
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.checked = item.value;
+            chk.style.width = '18px';
+            chk.style.height = '18px';
+            chk.addEventListener('change', () => { acroFieldsData[idx].value = chk.checked; });
+            wrap.appendChild(chk);
+          } else if (item.type === 'dropdown') {
+            const sel = document.createElement('select');
+            item.options.forEach(opt => {
+              const o = document.createElement('option');
+              o.value = opt; o.textContent = opt;
+              if (opt === item.value) o.selected = true;
+              sel.appendChild(o);
+            });
+            sel.addEventListener('change', () => { acroFieldsData[idx].value = sel.value; });
+            wrap.appendChild(sel);
+          }
+          grid.appendChild(wrap);
+        });
+      } else {
+        panel.style.display = 'none';
+      }
+    } catch (_) {
+      panel.style.display = 'none';
+    }
+  }
+
+  async function renderPage(num) {
+    const page = await pdfDocJS.getPage(num);
+    const viewport = page.getViewport({ scale: 1.5 });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    pgInput.value = currPage;
+    document.getElementById('pgTotal').innerText = `/ ${totalPages}`;
+    renderOverlays();
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    if (currPage > 1) { currPage--; renderPage(currPage); }
+  });
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    if (currPage < totalPages) { currPage++; renderPage(currPage); }
+  });
+  pgInput.addEventListener('change', () => {
+    const p = parseInt(pgInput.value, 10);
+    if (p >= 1 && p <= totalPages) { currPage = p; renderPage(currPage); }
+  });
+
+  canvas.addEventListener('click', e => {
+    if (!pdfDocJS) return;
+    const rect = canvas.getBoundingClientRect();
+    pendingPos = {
+      x: (e.clientX - rect.left) / rect.width,
+      y: (e.clientY - rect.top) / rect.height
+    };
+
+    const size = parseInt(document.getElementById('fontSizeInp').value, 10) || 14;
+    const color = document.getElementById('colorInp').value;
+
+    if (activeTool === 'text') {
+      const inp = document.getElementById('textValueInp');
+      inp.value = '';
+      document.getElementById('textModal').style.display = 'flex';
+      setTimeout(() => inp.focus(), 60);
+    } else if (activeTool === 'check') {
+      addPlacedItem({ type: 'text', text: '✓', xRatio: pendingPos.x, yRatio: pendingPos.y, size: size + 4, color });
+    } else if (activeTool === 'cross') {
+      addPlacedItem({ type: 'text', text: '✗', xRatio: pendingPos.x, yRatio: pendingPos.y, size: size + 4, color });
+    } else if (activeTool === 'date') {
+      const today = new Date().toLocaleDateString('en-GB');
+      addPlacedItem({ type: 'text', text: today, xRatio: pendingPos.x, yRatio: pendingPos.y, size, color });
+    } else if (activeTool === 'sign') {
+      openSignatureModal();
+    }
+  });
+
+  document.getElementById('cancelTextBtn').addEventListener('click', () => {
+    document.getElementById('textModal').style.display = 'none';
+  });
+  document.getElementById('confirmTextBtn').addEventListener('click', () => {
+    const txt = document.getElementById('textValueInp').value.trim();
+    if (!txt) return;
+    const size = parseInt(document.getElementById('fontSizeInp').value, 10) || 14;
+    const color = document.getElementById('colorInp').value;
+    addPlacedItem({ type: 'text', text: txt, xRatio: pendingPos.x, yRatio: pendingPos.y, size, color });
+    document.getElementById('textModal').style.display = 'none';
+  });
+  document.getElementById('textValueInp').addEventListener('keypress', e => {
+    if (e.key === 'Enter') document.getElementById('confirmTextBtn').click();
+  });
+
+  // Signature Pad & Stamp Image Import Logic
+  const sigPad = document.getElementById('sigPad');
+  const sigCtx = sigPad.getContext('2d');
+  const stampFileInp = document.getElementById('stampFileInp');
+  const removeWhiteBg = document.getElementById('removeWhiteBg');
+  const stampPreviewImg = document.getElementById('stampPreviewImg');
+  let sigDrawing = false, hasDrawn = false;
+
+  function buildStampDataUrl() {
+    if (!rawImportedImage) return null;
+    const c = document.createElement('canvas');
+    c.width = rawImportedImage.width;
+    c.height = rawImportedImage.height;
+    const cx = c.getContext('2d');
+    cx.drawImage(rawImportedImage, 0, 0);
+
+    if (removeWhiteBg.checked) {
+      const imgData = cx.getImageData(0, 0, c.width, c.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
+          d[i + 3] = 0;
+        }
+      }
+      cx.putImageData(imgData, 0, 0);
+    }
+    return c.toDataURL('image/png');
+  }
+
+  stampFileInp.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      rawImportedImage = img;
+      importedStampDataUrl = buildStampDataUrl();
+      stampPreviewImg.src = importedStampDataUrl;
+      stampPreviewImg.style.display = 'block';
+    };
+    img.src = URL.createObjectURL(file);
+  });
+
+  removeWhiteBg.addEventListener('change', () => {
+    if (!rawImportedImage) return;
+    importedStampDataUrl = buildStampDataUrl();
+    stampPreviewImg.src = importedStampDataUrl;
+  });
+
+  function openSignatureModal() {
+    sigCtx.clearRect(0, 0, sigPad.width, sigPad.height);
+    sigCtx.strokeStyle = document.getElementById('colorInp').value;
+    sigCtx.lineWidth = 2.8;
+    sigCtx.lineCap = 'round';
+    sigCtx.lineJoin = 'round';
+    hasDrawn = false;
+    importedStampDataUrl = null;
+    rawImportedImage = null;
+    stampFileInp.value = '';
+    stampPreviewImg.style.display = 'none';
+    document.getElementById('sigModal').style.display = 'flex';
+  }
+
+  function getSigPt(e) {
+    const r = sigPad.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (cx - r.left) * (sigPad.width / r.width),
+      y: (cy - r.top) * (sigPad.height / r.height)
+    };
+  }
+
+  sigPad.addEventListener('pointerdown', e => {
+    sigDrawing = true;
+    hasDrawn = true;
+    const p = getSigPt(e);
+    sigCtx.beginPath();
+    sigCtx.moveTo(p.x, p.y);
+  });
+  sigPad.addEventListener('pointermove', e => {
+    if (!sigDrawing) return;
+    const p = getSigPt(e);
+    sigCtx.lineTo(p.x, p.y);
+    sigCtx.stroke();
+  });
+  window.addEventListener('pointerup', () => { sigDrawing = false; });
+
+  document.getElementById('clearSigBtn').addEventListener('click', () => {
+    sigCtx.clearRect(0, 0, sigPad.width, sigPad.height);
+    hasDrawn = false;
+    importedStampDataUrl = null;
+    rawImportedImage = null;
+    stampFileInp.value = '';
+    stampPreviewImg.style.display = 'none';
+  });
+
+  document.getElementById('cancelSigBtn').addEventListener('click', () => {
+    document.getElementById('sigModal').style.display = 'none';
+  });
+
+  document.getElementById('confirmSigBtn').addEventListener('click', () => {
+    const size = parseInt(document.getElementById('fontSizeInp').value, 10) || 14;
+    if (importedStampDataUrl) {
+      addPlacedItem({ type: 'sign', imgDataUrl: importedStampDataUrl, xRatio: pendingPos.x, yRatio: pendingPos.y, size });
+    } else if (hasDrawn) {
+      addPlacedItem({ type: 'sign', imgDataUrl: sigPad.toDataURL('image/png'), xRatio: pendingPos.x, yRatio: pendingPos.y, size });
+    } else {
+      return;
+    }
+    document.getElementById('sigModal').style.display = 'none';
+  });
+
+  function addPlacedItem(obj) {
+    const id = Date.now() + Math.random();
+    placedItems.push({ id, page: currPage, ...obj });
+    selectedId = id;
+    renderOverlays();
+  }
+
+  document.getElementById('fontSizeInp').addEventListener('input', function() {
+    const it = placedItems.find(x => x.id === selectedId);
+    if (it) { it.size = parseInt(this.value, 10) || 14; renderOverlays(); }
+  });
+  document.getElementById('colorInp').addEventListener('input', function() {
+    const it = placedItems.find(x => x.id === selectedId);
+    if (it && it.type === 'text') { it.color = this.value; renderOverlays(); }
+  });
+
+  function renderOverlays() {
+    itemsLayer.innerHTML = '';
+    const dispW = canvas.clientWidth || canvas.width;
+    const dispH = canvas.clientHeight || canvas.height;
+    const scaleFactor = dispW / 595;
+
+    placedItems.filter(it => it.page === currPage).forEach(it => {
+      const el = document.createElement('div');
+      el.className = 'placed-item' + (it.id === selectedId ? ' selected' : '');
+      el.style.left = (it.xRatio * dispW) + 'px';
+      el.style.top = (it.yRatio * dispH) + 'px';
+
+      if (it.type === 'text') {
+        const span = document.createElement('span');
+        span.innerText = it.text;
+        span.dir = 'auto';
+        span.style.fontSize = Math.max(10, Math.round(it.size * scaleFactor)) + 'px';
+        span.style.fontWeight = 'bold';
+        span.style.color = it.color;
+        el.appendChild(span);
+      } else if (it.type === 'sign') {
+        const img = document.createElement('img');
+        img.src = it.imgDataUrl;
+        img.style.width = Math.max(45, Math.round(it.size * 6 * scaleFactor)) + 'px';
+        el.appendChild(img);
+      }
+
+      const del = document.createElement('span');
+      del.className = 'del-tag';
+      del.innerText = '×';
+      del.addEventListener('pointerdown', ev => { ev.stopPropagation(); });
+      del.addEventListener('click', ev => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        placedItems = placedItems.filter(x => x.id !== it.id);
+        if (selectedId === it.id) selectedId = null;
+        renderOverlays();
+      });
+      el.appendChild(del);
+
+      el.addEventListener('pointerdown', ev => {
+        ev.stopPropagation();
+        selectedId = it.id;
+        document.getElementById('fontSizeInp').value = it.size;
+        if (it.color) document.getElementById('colorInp').value = it.color;
+        renderOverlays();
+
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const origX = it.xRatio;
+        const origY = it.yRatio;
+
+        const onMove = mv => {
+          const r = canvas.getBoundingClientRect();
+          it.xRatio = Math.max(0.01, Math.min(0.99, origX + (mv.clientX - startX) / r.width));
+          it.yRatio = Math.max(0.01, Math.min(0.99, origY + (mv.clientY - startY) / r.height));
+          el.style.left = (it.xRatio * r.width) + 'px';
+          el.style.top = (it.yRatio * r.height) + 'px';
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      itemsLayer.appendChild(el);
+    });
+  }
+
+  window.addEventListener('resize', () => { if (pdfDocJS) renderOverlays(); });
+
+  function createTextPngDataUrl(text, fontSizePt, hexColor) {
+    const c = document.createElement('canvas');
+    const cx = c.getContext('2d');
+    const pxSize = fontSizePt * 3;
+    cx.font = `bold ${pxSize}px "Segoe UI", Tahoma, sans-serif`;
+    const metrics = cx.measureText(text);
+    c.width = Math.ceil(metrics.width + 20);
+    c.height = Math.ceil(pxSize * 1.45);
+
+    cx.font = `bold ${pxSize}px "Segoe UI", Tahoma, sans-serif`;
+    cx.fillStyle = hexColor;
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillText(text, c.width / 2, c.height / 2);
+    return { dataUrl: c.toDataURL('image/png'), ptW: c.width / 3, ptH: c.height / 3 };
+  }
+
+  saveBtn.addEventListener('click', async () => {
+    if (!pdfBytes) return;
+    saveBtn.disabled = true;
+    statusText.innerText = 'Saving...';
+
+    try {
+      const { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown } = PDFLib;
+      const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+
+      if (acroFieldsData.length > 0) {
+        const form = pdfDoc.getForm();
+        acroFieldsData.forEach(item => {
+          try {
+            const f = form.getField(item.name);
+            if (f instanceof PDFTextField) f.setText(item.value);
+            else if (f instanceof PDFCheckBox) item.value ? f.check() : f.uncheck();
+            else if (f instanceof PDFDropdown && item.value) f.select(item.value);
+          } catch (_) {}
+        });
+      }
+
+      const pages = pdfDoc.getPages();
+      for (const it of placedItems) {
+        const page = pages[it.page - 1];
+        const { width, height } = page.getSize();
+        const centerX = it.xRatio * width;
+        const centerY = height * (1 - it.yRatio);
+
+        if (it.type === 'text') {
+          const stamp = createTextPngDataUrl(it.text, it.size, it.color);
+          const pngBytes = await fetch(stamp.dataUrl).then(r => r.arrayBuffer());
+          const pngImg = await pdfDoc.embedPng(pngBytes);
+          page.drawImage(pngImg, {
+            x: centerX - stamp.ptW / 2,
+            y: centerY - stamp.ptH / 2,
+            width: stamp.ptW,
+            height: stamp.ptH
+          });
+        } else if (it.type === 'sign') {
+          const pngBytes = await fetch(it.imgDataUrl).then(r => r.arrayBuffer());
+          const pngImg = await pdfDoc.embedPng(pngBytes);
+          const drawW = it.size * 6;
+          const drawH = (pngImg.height / pngImg.width) * drawW;
+          page.drawImage(pngImg, {
+            x: centerX - drawW / 2,
+            y: centerY - drawH / 2,
+            width: drawW,
+            height: drawH
+          });
+        }
+      }
+
+      const finalBytes = await pdfDoc.save({ useObjectStreams: true });
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = origFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      statusText.innerText = 'Saved';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

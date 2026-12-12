@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arabic / Urdu Book Sharp & Low-MB PDF Studio</title>
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 700px; margin: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0; font-size: 18px; color: #4fc3f7; }
+
+    input[type="file"] {
+      width: 100%; background: #14171d; border: 1px dashed #4fc3f7; padding: 10px;
+      border-radius: 8px; color: #fff; font-size: 13px; margin-top: 10px;
+    }
+
+    .stats-box {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+      background: #14171d; padding: 10px; border-radius: 8px; border: 1px solid #2e3646;
+      text-align: center;
+    }
+    .stat-label { font-size: 11px; color: #9aa5b1; }
+    .stat-val { font-size: 14px; font-weight: bold; color: #4fc3f7; margin-top: 2px; }
+    .stat-val.green { color: #00e676; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 500px) { .grid { grid-template-columns: 1fr; } }
+
+    .field label { display: block; font-size: 11px; color: #9aa5b1; margin-bottom: 4px; }
+    .field select, .field input[type="text"], .field input[type="range"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+    .field input[type="range"] { padding: 0; height: 32px; cursor: pointer; }
+
+    .progress-wrap {
+      width: 100%; height: 8px; background: #14171d; border-radius: 5px;
+      overflow: hidden; margin-top: 12px; display: none;
+    }
+    .progress-fill { height: 100%; width: 0%; background: #00e676; transition: width 0.2s; }
+
+    button.main-btn {
+      width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 14px;
+      font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.15s;
+    }
+    button.primary { background: #0288d1; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #039be5; }
+    button.success { background: #2e7d32; color: #fff; display: none; }
+    button.success:hover { background: #388e3c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-line {
+      display: flex; justify-content: space-between; font-size: 12px; color: #9aa5b1; margin-top: 8px;
+    }
+
+    .preview-box {
+      margin-top: 12px; display: none; flex-direction: column; align-items: center;
+      background: #14171d; padding: 10px; border-radius: 8px; border: 1px solid #2e3646;
+    }
+    .preview-box canvas {
+      max-width: 100%; max-height: 290px; height: auto; border: 1px solid #3c4657; background: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>📖 Arabic / Urdu Book Sharp & Low-MB Studio</h1>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
+
+    <div class="stats-box">
+      <div>
+        <div class="stat-label">Original Size</div>
+        <div class="stat-val" id="origSizeStat">—</div>
+      </div>
+      <div>
+        <div class="stat-label">Output Size</div>
+        <div class="stat-val green" id="newSizeStat">—</div>
+      </div>
+      <div>
+        <div class="stat-label">Reduction</div>
+        <div class="stat-val green" id="savedPctStat">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="field">
+        <label>Book Compression Mode:</label>
+        <select id="bookMode" onchange="updatePreview()">
+          <option value="bit1_flate" selected>1-Bit Sharp + Flate (Ultra Low MB, Crisp Text)</option>
+          <option value="gray_lowmb">Clean Grayscale Low-MB (Shaded/Images OK)</option>
+          <option value="sharp_jpg">Sharp High-Contrast JPEG (Balanced)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>DPI Render Scale (<span id="dpiVal">2.0</span>x):</label>
+        <input type="range" id="dpiRange" min="1.2" max="3.0" step="0.1" value="2.0" oninput="document.getElementById('dpiVal').innerText=this.value; updatePreview();" />
+      </div>
+      <div class="field">
+        <label>Ink Threshold (<span id="threshVal">175</span> / 255):</label>
+        <input type="range" id="threshRange" min="100" max="230" step="5" value="175" oninput="document.getElementById('threshVal').innerText=this.value; updatePreview();" />
+      </div>
+      <div class="field">
+        <label>Pages Range (Empty = All):</label>
+        <input type="text" id="pageRangeInp" placeholder="All Pages (e.g. 1-50)" />
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:10px;">
+      <label>Output File Name:</label>
+      <input type="text" id="outFileName" value="Arabic_Book_Sharp.pdf" />
+    </div>
+
+    <button type="button" id="convertBtn" class="main-btn primary" disabled>⚡ Generate Sharp Low-MB PDF</button>
+
+    <div class="progress-wrap" id="progWrap">
+      <div class="progress-fill" id="progFill"></div>
+    </div>
+
+    <div class="status-line">
+      <span id="statusText">Ready</span>
+      <span id="progCountText">0 / 0</span>
+    </div>
+
+    <div class="preview-box" id="previewBox">
+      <div style="width:100%; font-size:11px; color:#9aa5b1; margin-bottom:6px;">Live Sharpness Preview (Page 1)</div>
+      <canvas id="previewCanvas"></canvas>
+    </div>
+
+    <button type="button" id="downloadBtn" class="main-btn success">💾 Download PDF</button>
+  </div>
+</div>
+
+<script>
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  }
+
+  let pdfBytes = null, pdfDocJS = null, totalPages = 0, origSize = 0;
+  let outputBlobUrl = null, outputDownloadName = "Arabic_Book_Sharp.pdf";
+
+  const pdfInput = document.getElementById('pdfInput');
+  const convertBtn = document.getElementById('convertBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusText = document.getElementById('statusText');
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function parsePageList(rangeStr, maxP) {
+    if (!rangeStr || !rangeStr.trim()) {
+      return Array.from({ length: maxP }, (_, i) => i + 1);
+    }
+    const pages = [];
+    rangeStr.split(',').forEach(part => {
+      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) {
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        const step = a <= b ? 1 : -1;
+        for (let p = a; step > 0 ? p <= b : p >= b; p += step) {
+          if (p >= 1 && p <= maxP) pages.push(p);
+        }
+      } else {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= maxP) pages.push(n);
+      }
+    });
+    return pages.length ? pages : Array.from({ length: maxP }, (_, i) => i + 1);
+  }
+
+  // Apply book sharpening / threshold onto a canvas
+  function applyBookFilterToCanvas(canvas, mode, threshold) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+
+    if (mode === 'bit1_flate') {
+      // Crisp 1-bit B&W threshold (0 = black ink, 255 = pure white paper)
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = lum < threshold ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+    } else if (mode === 'gray_lowmb') {
+      // Clean grayscale with bright paper background
+      for (let i = 0; i < d.length; i += 4) {
+        let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum > threshold + 25) lum = 255;
+        else if (lum < threshold - 45) lum = Math.max(0, lum * 0.75);
+        d[i] = d[i + 1] = d[i + 2] = lum;
+      }
+    } else if (mode === 'sharp_jpg') {
+      for (let i = 0; i < d.length; i += 4) {
+        let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum > threshold + 15) lum = 255;
+        else if (lum < threshold - 35) lum = 0;
+        d[i] = d[i + 1] = d[i + 2] = lum;
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  // Pack canvas pixels into 1-bit per pixel (DeviceGray, BitsPerComponent=1) for ultra-low MB
+  function pack1BitImageBytes(canvas, threshold) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const w = canvas.width;
+    const h = canvas.height;
+    const rowBytes = Math.ceil(w / 8);
+    const packed = new Uint8Array(rowBytes * h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+
+    for (let y = 0; y < h; y++) {
+      const rowOffset = y * rowBytes;
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const lum = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+        // In PDF DeviceGray: 0 = black, 1 = white
+        const bit = lum >= threshold ? 1 : 0;
+        if (bit) {
+          packed[rowOffset + (x >> 3)] |= (1 << (7 - (x & 7)));
+        }
+      }
+    }
+    return { packed, w, h };
+  }
+
+  // Deflate raw bytes using browser CompressionStream ('deflate') for small PDF streams
+  async function deflateBytes(uint8Arr) {
+    if (typeof CompressionStream !== 'undefined') {
+      const cs = new CompressionStream('deflate');
+      const writer = cs.writable.getWriter();
+      writer.write(uint8Arr);
+      writer.close();
+      const resp = new Response(cs.readable);
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+    return uint8Arr;
+  }
+
+  async function updatePreview() {
+    if (!pdfDocJS) return;
+    const mode = document.getElementById('bookMode').value;
+    const scale = parseFloat(document.getElementById('dpiRange').value) || 2.0;
+    const threshold = parseInt(document.getElementById('threshRange').value, 10) || 175;
+
+    const prevBox = document.getElementById('previewBox');
+    const prevCanvas = document.getElementById('previewCanvas');
+    const prevCtx = prevCanvas.getContext('2d');
+    prevBox.style.display = 'flex';
+
+    const page = await pdfDocJS.getPage(1);
+    const vp = page.getViewport({ scale: Math.min(scale, 1.8) });
+    prevCanvas.width = Math.round(vp.width);
+    prevCanvas.height = Math.round(vp.height);
+    prevCtx.fillStyle = '#ffffff';
+    prevCtx.fillRect(0, 0, prevCanvas.width, prevCanvas.height);
+    await page.render({ canvasContext: prevCtx, viewport: vp }).promise;
+
+    applyBookFilterToCanvas(prevCanvas, mode, threshold);
+  }
+
+  pdfInput.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    origSize = file.size;
+    const baseName = file.name.replace(/\.pdf$/i, '');
+    document.getElementById('outFileName').value = `${baseName}_Sharp_LowMB.pdf`;
+    document.getElementById('newSizeStat').innerText = '—';
+    document.getElementById('savedPctStat').innerText = '—';
+    downloadBtn.style.display = 'none';
+    statusText.innerText = 'Loading...';
+
+    try {
+      pdfBytes = new Uint8Array(await file.arrayBuffer());
+      pdfDocJS = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      totalPages = pdfDocJS.numPages;
+
+      document.getElementById('origSizeStat').innerText = formatBytes(origSize);
+      document.getElementById('progCountText').innerText = `0 / ${totalPages}`;
+      convertBtn.disabled = false;
+      statusText.innerText = `${file.name} (${totalPages} pages)`;
+      updatePreview();
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    }
+  });
+
+  convertBtn.addEventListener('click', async () => {
+    if (!pdfDocJS) return;
+    const targetPages = parsePageList(document.getElementById('pageRangeInp').value, totalPages);
+    const mode = document.getElementById('bookMode').value;
+    const scale = parseFloat(document.getElementById('dpiRange').value) || 2.0;
+    const threshold = parseInt(document.getElementById('threshRange').value, 10) || 175;
+
+    convertBtn.disabled = true;
+    downloadBtn.style.display = 'none';
+    const progWrap = document.getElementById('progWrap');
+    const progFill = document.getElementById('progFill');
+    progWrap.style.display = 'block';
+    progFill.style.width = '0%';
+
+    try {
+      const { PDFDocument, PDFName, PDFNumber, PDFRawStream } = PDFLib;
+      const outPdf = await PDFDocument.create();
+
+      const workCanvas = document.createElement('canvas');
+      const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+      for (let i = 0; i < targetPages.length; i++) {
+        const pNum = targetPages[i];
+        statusText.innerText = `Processing Page ${pNum}...`;
+        document.getElementById('progCountText').innerText = `${i + 1} / ${targetPages.length}`;
+        progFill.style.width = `${Math.round(((i + 1) / targetPages.length) * 100)}%`;
+
+        const page = await pdfDocJS.getPage(pNum);
+        const origVp = page.getViewport({ scale: 1.0 });
+        const renderVp = page.getViewport({ scale });
+
+        workCanvas.width = Math.round(renderVp.width);
+        workCanvas.height = Math.round(renderVp.height);
+        workCtx.fillStyle = '#ffffff';
+        workCtx.fillRect(0, 0, workCanvas.width, workCanvas.height);
+        await page.render({ canvasContext: workCtx, viewport: renderVp }).promise;
+
+        const pgW = origVp.width;
+        const pgH = origVp.height;
+        const newPage = outPdf.addPage([pgW, pgH]);
+
+        if (mode === 'bit1_flate') {
+          // 1-bit monochrome stream + Flate compression (smallest size & razor-sharp text)
+          const { packed, w, h } = pack1BitImageBytes(workCanvas, threshold);
+          const compressedStream = await deflateBytes(packed);
+          const usedDeflate = compressedStream.length < packed.length;
+          const streamData = usedDeflate ? compressedStream : packed;
+
+          const dictEntries = {
+            Type: PDFName.of('XObject'),
+            Subtype: PDFName.of('Image'),
+            Width: PDFNumber.of(w),
+            Height: PDFNumber.of(h),
+            ColorSpace: PDFName.of('DeviceGray'),
+            BitsPerComponent: PDFNumber.of(1),
+            Length: PDFNumber.of(streamData.length)
+          };
+          if (usedDeflate) {
+            dictEntries.Filter = PDFName.of('FlateDecode');
+          }
+
+          const imgDict = outPdf.context.obj(dictEntries);
+          const imgStream = PDFRawStream.of(imgDict, streamData);
+          const imgRef = outPdf.context.register(imgStream);
+
+          const xObjName = 'Im' + (i + 1);
+          newPage.node.set(
+            PDFName.of('Resources'),
+            outPdf.context.obj({ XObject: outPdf.context.obj({ [xObjName]: imgRef }) })
+          );
+
+          const contentStr = `q ${pgW.toFixed(2)} 0 0 ${pgH.toFixed(2)} 0 0 cm /${xObjName} Do Q`;
+          const contentBytes = new TextEncoder().encode(contentStr);
+          const deflatedContent = await deflateBytes(contentBytes);
+          const useContentDeflate = deflatedContent.length < contentBytes.length;
+          const cData = useContentDeflate ? deflatedContent : contentBytes;
+
+          const cDictObj = { Length: PDFNumber.of(cData.length) };
+          if (useContentDeflate) cDictObj.Filter = PDFName.of('FlateDecode');
+          const contentRef = outPdf.context.register(PDFRawStream.of(outPdf.context.obj(cDictObj), cData));
+          newPage.node.set(PDFName.of('Contents'), contentRef);
+        } else {
+          applyBookFilterToCanvas(workCanvas, mode, threshold);
+          const q = mode === 'gray_lowmb' ? 0.55 : 0.72;
+          const jpgUrl = workCanvas.toDataURL('image/jpeg', q);
+          const jpgBytes = await fetch(jpgUrl).then(r => r.arrayBuffer());
+          const jpgImg = await outPdf.embedJpg(jpgBytes);
+          newPage.drawImage(jpgImg, { x: 0, y: 0, width: pgW, height: pgH });
+        }
+      }
+
+      const finalBytes = await outPdf.save({ useObjectStreams: true });
+      const newSize = finalBytes.byteLength;
+      const savedPct = Math.max(0, Math.round(((origSize - newSize) / origSize) * 100));
+
+      document.getElementById('newSizeStat').innerText = formatBytes(newSize);
+      document.getElementById('savedPctStat').innerText = `${savedPct}%`;
+
+      if (outputBlobUrl) URL.revokeObjectURL(outputBlobUrl);
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      outputBlobUrl = URL.createObjectURL(blob);
+
+      let fname = (document.getElementById('outFileName').value || 'Arabic_Book_Sharp.pdf').trim();
+      if (!fname.toLowerCase().endsWith('.pdf')) fname += '.pdf';
+      outputDownloadName = fname;
+
+      statusText.innerText = 'Completed';
+      downloadBtn.style.display = 'block';
+    } catch (err) {
+      statusText.innerText = 'Error: ' + err.message;
+    } finally {
+      convertBtn.disabled = false;
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!outputBlobUrl) return;
+    const a = document.createElement('a');
+    a.href = outputBlobUrl;
+    a.download = outputDownloadName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+</script>
+</body>
+</html>

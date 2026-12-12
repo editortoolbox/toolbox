@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AtoZ Digital Studio — Trilingual QR Card & Poster Studio (v5)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Sans+Gujarati:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #143268;
+      --primary-accent: #2563eb;
+      --primary-soft: #eff6ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Gujarati', system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      padding: 16px 14px 48px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #0c224c, #1a438a);
+      color: #ffffff;
+      padding: 18px 24px;
+      border-radius: 16px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 25px rgba(12, 34, 76, 0.16);
+    }
+
+    .topbar h1 {
+      font-size: 1.26rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .topbar p {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .pill-ready {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (min-width: 980px) {
+      .studio-grid {
+        grid-template-columns: 1.18fr 0.82fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .sec-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sec-block + .sec-block {
+      margin-top: 20px;
+    }
+
+    .mode-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .mode-pills {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+
+    .mode-pill {
+      padding: 9px 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .mode-pill.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-accent);
+      color: var(--primary-accent);
+      box-shadow: 0 0 0 1px var(--primary-accent);
+    }
+
+    .layout-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .layout-card-btn {
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 12px;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .layout-card-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-accent);
+    }
+
+    .layout-card-btn strong {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--text-main);
+    }
+
+    .layout-card-btn span {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .theme-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .theme-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .theme-btn.active {
+      border-color: var(--primary-accent);
+      background: var(--primary-soft);
+    }
+
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+    }
+
+    @media (min-width: 600px) {
+      .grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .grid-3 {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.79rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .hint {
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.73rem;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text-main);
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--primary-accent);
+      background: #ffffff;
+    }
+
+    .color-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+    }
+
+    input[type="color"] {
+      width: 32px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .preview-sticky {
+      position: sticky;
+      top: 18px;
+    }
+
+    .canvas-stage {
+      background: #e2e8f0;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 360px;
+    }
+
+    #qr-canvas {
+      max-width: 100%;
+      max-height: 600px;
+      width: auto;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+      display: block;
+    }
+
+    .encoded-tag {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      font-size: 0.78rem;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .btn-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .btn {
+      padding: 11px 14px;
+      border: none;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.12s, opacity 0.15s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:hover { opacity: 0.93; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0f2c63, #2563eb);
+      color: #ffffff;
+    }
+
+    .btn-dark {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .btn-outline {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>AtoZ Digital Studio — Trilingual QR Card &amp; Poster Studio</h1>
+        <p>Rainbow Top Accent • Crisp Built-in/Custom Logo • English + ગુજરાતી + اردو • Clean QR Card</p>
+      </div>
+      <span class="pill-ready">ISO Standard QR • 100% Scannable</span>
+    </div>
+
+    <div class="studio-grid">
+      <!-- LEFT: CONFIGURATION PANEL -->
+      <div class="panel">
+        <!-- Step 1: Output Format -->
+        <div class="sec-block">
+          <div class="sec-title">1. Choose Output Format</div>
+          <div class="layout-switch">
+            <button type="button" class="layout-card-btn active" data-layout="card">
+              <strong>🎨 Trilingual Designer Card</strong>
+              <span>Logo Badge, 3-Language Headlines, Clean QR Box, Pills &amp; Footer</span>
+            </button>
+            <button type="button" class="layout-card-btn" data-layout="plain">
+              <strong>⬛ Normal / Plain QR Code</strong>
+              <span>Standalone QR code for documents, bills &amp; CorelDRAW</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: QR Content -->
+        <div class="sec-block">
+          <div class="sec-title">
+            <span>2. QR Code Content</span>
+            <span id="mode-tag" class="hint">Website / URL</span>
+          </div>
+
+          <div class="mode-pills" style="margin-bottom: 12px;">
+            <button type="button" class="mode-pill active" data-mode="url">🌐 Website</button>
+            <button type="button" class="mode-pill" data-mode="upi">₹ UPI Pay</button>
+            <button type="button" class="mode-pill" data-mode="whatsapp">💬 WhatsApp</button>
+            <button type="button" class="mode-pill" data-mode="wifi">📶 Wi-Fi</button>
+            <button type="button" class="mode-pill" data-mode="vcard">📇 Contact</button>
+            <button type="button" class="mode-pill" data-mode="text">📝 Text</button>
+          </div>
+
+          <div id="form-url" class="mode-box">
+            <div class="field">
+              <label for="in-url">Website Link / URL</label>
+              <input id="in-url" class="input" type="url" value="https://atozdigitalwork78.github.io" placeholder="https://yourwebsite.com" />
+            </div>
+          </div>
+
+          <div id="form-upi" class="mode-box hidden">
+            <div class="grid-2">
+              <div class="field">
+                <label for="in-upi-id">UPI ID (VPA) *</label>
+                <input id="in-upi-id" class="input" type="text" placeholder="yourname@okicici or mobile@upi" />
+              </div>
+              <div class="field">
+                <label for="in-upi-name">Payee / Business Name *</label>
+                <input id="in-upi-name" class="input" type="text" value="AtoZ Digital Studio" />
+              </div>
+              <div class="field">
+                <label for="in-upi-amt">Fixed Amount (₹) <span class="hint">Optional</span></label>
+                <input id="in-upi-amt" class="input" type="number" min="1" step="0.01" placeholder="Leave blank for any amount" />
+              </div>
+              <div class="field">
+                <label for="in-upi-note">Payment Note</label>
+                <input id="in-upi-note" class="input" type="text" placeholder="e.g. Studio Bill" />
+              </div>
+            </div>
+          </div>
+
+          <div id="form-whatsapp" class="mode-box hidden">
+            <div class="grid-2">
+              <div class="field">
+                <label for="in-wa-phone">WhatsApp Number (with 91)</label>
+                <input id="in-wa-phone" class="input" type="tel" value="+91 97239 30541" />
+              </div>
+              <div class="field">
+                <label for="in-wa-msg">Pre-filled Message</label>
+                <input id="in-wa-msg" class="input" type="text" value="Assalamu Alaikum! I want to inquire about your services." />
+              </div>
+            </div>
+          </div>
+
+          <div id="form-wifi" class="mode-box hidden">
+            <div class="grid-2">
+              <div class="field">
+                <label for="in-wifi-ssid">Wi-Fi Name (SSID)</label>
+                <input id="in-wifi-ssid" class="input" type="text" placeholder="Studio_WiFi" />
+              </div>
+              <div class="field">
+                <label for="in-wifi-pass">Wi-Fi Password</label>
+                <input id="in-wifi-pass" class="input" type="text" placeholder="Password" />
+              </div>
+            </div>
+          </div>
+
+          <div id="form-vcard" class="mode-box hidden">
+            <div class="grid-2">
+              <div class="field">
+                <label for="in-vc-name">Full Name</label>
+                <input id="in-vc-name" class="input" type="text" value="Jakir Adam Parkheti" />
+              </div>
+              <div class="field">
+                <label for="in-vc-org">Shop / Organization</label>
+                <input id="in-vc-org" class="input" type="text" value="AtoZ Digital Studio" />
+              </div>
+              <div class="field">
+                <label for="in-vc-phone">Phone Number</label>
+                <input id="in-vc-phone" class="input" type="tel" value="+91 97239 30541" />
+              </div>
+              <div class="field">
+                <label for="in-vc-addr">Address</label>
+                <input id="in-vc-addr" class="input" type="text" value="C/37 Halima Park, Near Vasila Bus Stand, Bharuch" />
+              </div>
+            </div>
+          </div>
+
+          <div id="form-text" class="mode-box hidden">
+            <div class="field">
+              <label for="in-text">Custom Text (English, Urdu, Gujarati, Arabic)</label>
+              <textarea id="in-text" class="textarea" dir="auto" rows="2" placeholder="Write any message, serial code, or multilingual text..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Card Design & Trilingual Matter -->
+        <div id="card-design-section" class="sec-block">
+          <div class="sec-title">3. Designer Card Theme, Logo &amp; Trilingual Matter</div>
+
+          <div class="field">
+            <label>Card Color Theme</label>
+            <div class="theme-grid">
+              <button type="button" class="theme-btn active" data-theme="navy">
+                <span class="swatch-dot" style="background: #13326b;"></span>
+                Classic Navy
+              </button>
+              <button type="button" class="theme-btn" data-theme="heritage">
+                <span class="swatch-dot" style="background: linear-gradient(135deg,#5e1924,#c99a45);"></span>
+                Maroon &amp; Gold
+              </button>
+              <button type="button" class="theme-btn" data-theme="emerald">
+                <span class="swatch-dot" style="background: linear-gradient(135deg,#064e3b,#10b981);"></span>
+                Emerald Green
+              </button>
+              <button type="button" class="theme-btn" data-theme="purple">
+                <span class="swatch-dot" style="background: linear-gradient(135deg,#3b0764,#7c3aed);"></span>
+                Royal Purple
+              </button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="card-aspect">Card Size / Format</label>
+              <select id="card-aspect" class="select">
+                <option value="portrait" selected>1080 × 1920 (Full Poster / Standee)</option>
+                <option value="square">1080 × 1080 (Square — WhatsApp / Insta DP)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="logo-upload">Top Logo <span class="hint">Built-in AtoZ or Upload Custom</span></label>
+              <div style="display:flex; gap:6px;">
+                <input id="logo-upload" class="input" type="file" accept="image/*" style="padding:6px 8px; font-size:0.8rem;" />
+                <button id="btn-clear-logo" type="button" class="btn btn-outline hidden" style="padding:6px 10px;" title="Reset to Built-in AtoZ Logo">↺</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Header Headlines (English, Gujarati, Urdu) -->
+          <div class="grid-3">
+            <div class="field">
+              <label for="hdr-en">Header English</label>
+              <input id="hdr-en" class="input" type="text" value="Everything You Need, All in One Place!" />
+            </div>
+            <div class="field">
+              <label for="hdr-gu">Header ગુજરાતી</label>
+              <input id="hdr-gu" class="input" type="text" value="તમારી દરેક જરૂરિયાત, એક જ સ્થળે!" />
+            </div>
+            <div class="field">
+              <label for="hdr-ur">Header اردو</label>
+              <input id="hdr-ur" class="input" dir="rtl" type="text" value="آپ کی ہر ضرورت، ایک ہی جگہ!" />
+            </div>
+          </div>
+
+          <!-- QR Card Sub-Captions (English, Gujarati, Urdu) -->
+          <div class="grid-3">
+            <div class="field">
+              <label for="cta-en">Scan Text (English)</label>
+              <input id="cta-en" class="input" type="text" value="Scan to visit our website" />
+            </div>
+            <div class="field">
+              <label for="cta-gu">Scan Text (ગુજરાતી)</label>
+              <input id="cta-gu" class="input" type="text" value="સ્કેન કરો અને અમારી વેબસાઇટ જુઓ" />
+            </div>
+            <div class="field">
+              <label for="cta-ur">Scan Text (اردو)</label>
+              <input id="cta-ur" class="input" dir="rtl" type="text" value="اسکین کریں اور ہماری ویب سائٹ دیکھیں" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="card-display-link">Display Website Link (Below Scan Text)</label>
+              <input id="card-display-link" class="input" type="text" value="atozdigitalwork78.github.io" />
+            </div>
+            <div class="field">
+              <label for="card-tags">Service Pills <span class="hint">Comma separated</span></label>
+              <input id="card-tags" class="input" dir="auto" type="text" value="Typing, Design, DTP, Mobile Print, Xerox, Passport Size Photo, Arabic Calligraphy, PDF Conversion, Digital Services" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="card-footer-left">Footer Address (English)</label>
+              <input id="card-footer-left" class="input" type="text" value="C/37 Halima Park, Near Vasila Bus Stand, Bharuch" />
+            </div>
+            <div class="field">
+              <label for="card-footer-sub">Footer Address (ગુજરાતી / Line 2)</label>
+              <input id="card-footer-sub" class="input" type="text" value="C/37 હલીમા પાર્ક, વસીલા બસ સ્ટેન્ડ પાસે, ભરૂચ" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="card-footer-label">Contact Label</label>
+              <input id="card-footer-label" class="input" type="text" value="WhatsApp / Call" />
+            </div>
+            <div class="field">
+              <label for="card-footer-right">Phone / WhatsApp Number</label>
+              <input id="card-footer-right" class="input" type="text" value="97239 30541" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Plain QR Color Options -->
+        <div id="plain-design-section" class="sec-block hidden">
+          <div class="sec-title">3. Plain QR Colors &amp; Size</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="plain-fg">QR Color</label>
+              <div class="color-input-wrap">
+                <input id="plain-fg" type="color" value="#000000" />
+                <span id="plain-fg-hex" style="font-size:0.82rem;font-weight:700;">#000000</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="plain-bg">Background Color</label>
+              <div class="color-input-wrap">
+                <input id="plain-bg" type="color" value="#ffffff" />
+                <span id="plain-bg-hex" style="font-size:0.82rem;font-weight:700;">#FFFFFF</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="plain-top-lbl">Top Label (Optional)</label>
+              <input id="plain-top-lbl" class="input" dir="auto" type="text" placeholder="Optional title above QR" />
+            </div>
+            <div class="field">
+              <label for="plain-bot-lbl">Bottom Label (Optional)</label>
+              <input id="plain-bot-lbl" class="input" dir="auto" type="text" placeholder="Optional caption below QR" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE PREVIEW & EXPORT -->
+      <div class="panel preview-sticky">
+        <div class="sec-title">
+          <span>Live High-Res Preview</span>
+          <span id="dim-badge" class="hint">1080 × 1920 px</span>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="qr-canvas" width="1080" height="1920"></canvas>
+        </div>
+
+        <div class="encoded-tag" id="encoded-display">
+          QR Encoded Data: https://atozdigitalwork78.github.io
+        </div>
+
+        <div class="btn-actions">
+          <button id="btn-download-png" type="button" class="btn btn-primary">
+            ⬇ Download High-Res PNG
+          </button>
+          <div class="btn-row">
+            <button id="btn-download-pure-png" type="button" class="btn btn-outline">
+              ⬛ Pure QR PNG
+            </button>
+            <button id="btn-download-svg" type="button" class="btn btn-dark">
+              ✒️ CorelDRAW SVG
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       ISO/IEC 18004 STANDARD QR CODE ENGINE (Verified Kazuhiko Arase Implementation)
+       ============================================================================ */
+    const QRCore = (function () {
+      const PAD0 = 0xEC;
+      const PAD1 = 0x11;
+      const QRMode = { MODE_8BIT_BYTE: 1 << 2 };
+      const QRErrorCorrectLevel = { L: 1, M: 0, Q: 3, H: 2 };
+
+      const QRMath = {
+        glog: function (n) {
+          if (n < 1) throw new Error('glog(' + n + ')');
+          return QRMath.LOG_TABLE[n];
+        },
+        gexp: function (n) {
+          while (n < 0) n += 255;
+          while (n >= 256) n -= 255;
+          return QRMath.EXP_TABLE[n];
+        },
+        EXP_TABLE: new Array(256),
+        LOG_TABLE: new Array(256),
+      };
+
+      for (let i = 0; i < 8; i++) QRMath.EXP_TABLE[i] = 1 << i;
+      for (let i = 8; i < 256; i++) {
+        QRMath.EXP_TABLE[i] =
+          QRMath.EXP_TABLE[i - 4] ^
+          QRMath.EXP_TABLE[i - 5] ^
+          QRMath.EXP_TABLE[i - 6] ^
+          QRMath.EXP_TABLE[i - 8];
+      }
+      for (let i = 0; i < 255; i++) QRMath.LOG_TABLE[QRMath.EXP_TABLE[i]] = i;
+
+      function QRPolynomial(num, shift) {
+        let offset = 0;
+        while (offset < num.length && num[offset] === 0) offset++;
+        this.num = new Array(num.length - offset + shift);
+        for (let i = 0; i < num.length - offset; i++) this.num[i] = num[i + offset];
+      }
+      QRPolynomial.prototype.get = function (index) { return this.num[index]; };
+      QRPolynomial.prototype.getLength = function () { return this.num.length; };
+      QRPolynomial.prototype.multiply = function (e) {
+        const num = new Array(this.getLength() + e.getLength() - 1);
+        for (let i = 0; i < this.getLength(); i++) {
+          for (let j = 0; j < e.getLength(); j++) {
+            num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i)) + QRMath.glog(e.get(j)));
+          }
+        }
+        return new QRPolynomial(num, 0);
+      };
+      QRPolynomial.prototype.mod = function (e) {
+        if (this.getLength() - e.getLength() < 0) return this;
+        const ratio = QRMath.glog(this.get(0)) - QRMath.glog(e.get(0));
+        const num = new Array(this.getLength());
+        for (let i = 0; i < this.getLength(); i++) num[i] = this.get(i);
+        for (let i = 0; i < e.getLength(); i++) num[i] ^= QRMath.gexp(QRMath.glog(e.get(i)) + ratio);
+        return new QRPolynomial(num, 0).mod(e);
+      };
+
+      const RS_BLOCK_TABLE = [
+        [1, 26, 19], [1, 26, 16], [1, 26, 13], [1, 26, 9],
+        [1, 44, 34], [1, 44, 28], [1, 44, 22], [1, 44, 16],
+        [1, 70, 55], [1, 70, 44], [2, 35, 17], [2, 35, 13],
+        [1, 100, 80], [2, 50, 32], [2, 50, 24], [4, 25, 9],
+        [1, 134, 108], [2, 67, 43], [2, 33, 15, 2, 34, 16], [2, 33, 11, 2, 34, 12],
+        [2, 86, 68], [4, 43, 27], [4, 43, 19], [4, 43, 15],
+        [2, 98, 78], [4, 49, 31], [2, 32, 14, 4, 33, 15], [4, 39, 13, 1, 40, 14],
+        [2, 121, 97], [2, 60, 38, 2, 61, 39], [4, 40, 18, 2, 41, 19], [4, 40, 14, 2, 41, 15],
+        [2, 146, 116], [3, 58, 36, 2, 59, 37], [4, 36, 16, 4, 37, 17], [4, 36, 12, 4, 37, 13],
+        [2, 86, 68, 2, 87, 69], [4, 69, 43, 1, 70, 44], [6, 43, 19, 2, 44, 20], [6, 43, 15, 2, 44, 16],
+        [4, 101, 81], [1, 80, 50, 4, 81, 51], [4, 50, 22, 4, 51, 23], [3, 36, 12, 8, 37, 13],
+        [2, 116, 92, 2, 117, 93], [6, 58, 36, 2, 59, 37], [4, 46, 20, 6, 47, 21], [7, 42, 14, 4, 43, 15],
+      ];
+
+      function getRSBlocks(typeNumber, errorCorrectLevel) {
+        let offset = 0;
+        switch (errorCorrectLevel) {
+          case QRErrorCorrectLevel.L: offset = 0; break;
+          case QRErrorCorrectLevel.M: offset = 1; break;
+          case QRErrorCorrectLevel.Q: offset = 2; break;
+          case QRErrorCorrectLevel.H: offset = 3; break;
+        }
+        const rsBlock = RS_BLOCK_TABLE[(typeNumber - 1) * 4 + offset];
+        const list = [];
+        for (let i = 0; i < rsBlock.length / 3; i++) {
+          const count = rsBlock[i * 3 + 0];
+          const totalCount = rsBlock[i * 3 + 1];
+          const dataCount = rsBlock[i * 3 + 2];
+          for (let j = 0; j < count; j++) list.push({ totalCount, dataCount });
+        }
+        return list;
+      }
+
+      const PATTERN_POSITION_TABLE = [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],
+        [6, 32, 58],
+      ];
+
+      const G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+      const G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+      const G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+      function getBCHDigit(data) {
+        let digit = 0;
+        while (data !== 0) { digit++; data >>>= 1; }
+        return digit;
+      }
+      function getBCHTypeInfo(data) {
+        let d = data << 10;
+        while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+          d ^= G15 << (getBCHDigit(d) - getBCHDigit(G15));
+        }
+        return ((data << 10) | d) ^ G15_MASK;
+      }
+      function getBCHTypeNumber(data) {
+        let d = data << 12;
+        while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+          d ^= G18 << (getBCHDigit(d) - getBCHDigit(G18));
+        }
+        return (data << 12) | d;
+      }
+
+      function getErrorCorrectPolynomial(errorCorrectLength) {
+        let a = new QRPolynomial([1], 0);
+        for (let i = 0; i < errorCorrectLength; i++) {
+          a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0));
+        }
+        return a;
+      }
+
+      function getMask(maskPattern, i, j) {
+        switch (maskPattern) {
+          case 0: return (i + j) % 2 === 0;
+          case 1: return i % 2 === 0;
+          case 2: return j % 3 === 0;
+          case 3: return (i + j) % 3 === 0;
+          case 4: return (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0;
+          case 5: return ((i * j) % 2) + ((i * j) % 3) === 0;
+          case 6: return (((i * j) % 2) + ((i * j) % 3)) % 2 === 0;
+          case 7: return (((i * j) % 3) + ((i + j) % 2)) % 2 === 0;
+          default: return false;
+        }
+      }
+
+      function QRBitBuffer() {
+        this.buffer = [];
+        this.length = 0;
+      }
+      QRBitBuffer.prototype.put = function (num, length) {
+        for (let i = 0; i < length; i++) {
+          this.putBit(((num >>> (length - i - 1)) & 1) === 1);
+        }
+      };
+      QRBitBuffer.prototype.putBit = function (bit) {
+        const bufIndex = Math.floor(this.length / 8);
+        if (this.buffer.length <= bufIndex) this.buffer.push(0);
+        if (bit) this.buffer[bufIndex] |= 0x80 >>> (this.length % 8);
+        this.length++;
+      };
+
+      function createBytes(buffer, rsBlocks) {
+        let offset = 0;
+        let maxDcCount = 0;
+        let maxEcCount = 0;
+        const dcdata = new Array(rsBlocks.length);
+        const ecdata = new Array(rsBlocks.length);
+
+        for (let r = 0; r < rsBlocks.length; r++) {
+          const dcCount = rsBlocks[r].dataCount;
+          const ecCount = rsBlocks[r].totalCount - dcCount;
+          maxDcCount = Math.max(maxDcCount, dcCount);
+          maxEcCount = Math.max(maxEcCount, ecCount);
+          dcdata[r] = new Array(dcCount);
+          for (let i = 0; i < dcdata[r].length; i++) {
+            dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+          }
+          offset += dcCount;
+          const rsPoly = getErrorCorrectPolynomial(ecCount);
+          const rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+          const modPoly = rawPoly.mod(rsPoly);
+          ecdata[r] = new Array(rsPoly.getLength() - 1);
+          for (let i = 0; i < ecdata[r].length; i++) {
+            const modIndex = i + modPoly.getLength() - ecdata[r].length;
+            ecdata[r][i] = modIndex >= 0 ? modPoly.get(modIndex) : 0;
+          }
+        }
+
+        let totalCodeCount = 0;
+        for (let i = 0; i < rsBlocks.length; i++) totalCodeCount += rsBlocks[i].totalCount;
+        const data = new Array(totalCodeCount);
+        let index = 0;
+
+        for (let i = 0; i < maxDcCount; i++) {
+          for (let r = 0; r < rsBlocks.length; r++) {
+            if (i < dcdata[r].length) data[index++] = dcdata[r][i];
+          }
+        }
+        for (let i = 0; i < maxEcCount; i++) {
+          for (let r = 0; r < rsBlocks.length; r++) {
+            if (i < ecdata[r].length) data[index++] = ecdata[r][i];
+          }
+        }
+        return data;
+      }
+
+      function generate(text, eccChar = 'M') {
+        const ecc = QRErrorCorrectLevel[eccChar] !== undefined ? QRErrorCorrectLevel[eccChar] : QRErrorCorrectLevel.M;
+        const utf8Bytes = new TextEncoder().encode(text);
+
+        let typeNumber = 1;
+        for (; typeNumber <= 12; typeNumber++) {
+          const rsBlocks = getRSBlocks(typeNumber, ecc);
+          let totalDataBytes = 0;
+          for (let i = 0; i < rsBlocks.length; i++) totalDataBytes += rsBlocks[i].dataCount;
+          const lenBits = typeNumber < 10 ? 8 : 16;
+          if (utf8Bytes.length * 8 + 4 + lenBits <= totalDataBytes * 8) break;
+        }
+        if (typeNumber > 12) typeNumber = 12;
+
+        const moduleCount = typeNumber * 4 + 17;
+        let bestModules = null;
+        let minLostPoint = Infinity;
+
+        for (let maskPattern = 0; maskPattern < 8; maskPattern++) {
+          const modules = new Array(moduleCount);
+          for (let row = 0; row < moduleCount; row++) {
+            modules[row] = new Array(moduleCount).fill(null);
+          }
+
+          const setupPositionProbe = (row, col) => {
+            for (let r = -1; r <= 7; r++) {
+              if (row + r <= -1 || moduleCount <= row + r) continue;
+              for (let c = -1; c <= 7; c++) {
+                if (col + c <= -1 || moduleCount <= col + c) continue;
+                if (
+                  (0 <= r && r <= 6 && (c === 0 || c === 6)) ||
+                  (0 <= c && c <= 6 && (r === 0 || r === 6)) ||
+                  (2 <= r && r <= 4 && 2 <= c && c <= 4)
+                ) {
+                  modules[row + r][col + c] = true;
+                } else {
+                  modules[row + r][col + c] = false;
+                }
+              }
+            }
+          };
+
+          setupPositionProbe(0, 0);
+          setupPositionProbe(moduleCount - 7, 0);
+          setupPositionProbe(0, moduleCount - 7);
+
+          const pos = PATTERN_POSITION_TABLE[typeNumber - 1];
+          for (let i = 0; i < pos.length; i++) {
+            for (let j = 0; j < pos.length; j++) {
+              const row = pos[i];
+              const col = pos[j];
+              if (modules[row][col] !== null) continue;
+              for (let r = -2; r <= 2; r++) {
+                for (let c = -2; c <= 2; c++) {
+                  modules[row + r][col + c] = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+                }
+              }
+            }
+          }
+
+          for (let r = 8; r < moduleCount - 8; r++) {
+            if (modules[r][6] === null) modules[r][6] = r % 2 === 0;
+          }
+          for (let c = 8; c < moduleCount - 8; c++) {
+            if (modules[6][c] === null) modules[6][c] = c % 2 === 0;
+          }
+
+          const fmtData = (ecc << 3) | maskPattern;
+          const fmtBits = getBCHTypeInfo(fmtData);
+          for (let i = 0; i < 15; i++) {
+            const mod = ((fmtBits >> i) & 1) === 1;
+            if (i < 6) modules[i][8] = mod;
+            else if (i < 8) modules[i + 1][8] = mod;
+            else modules[moduleCount - 15 + i][8] = mod;
+
+            if (i < 8) modules[8][moduleCount - i - 1] = mod;
+            else if (i < 9) modules[8][15 - i - 1 + 1] = mod;
+            else modules[8][15 - i - 1] = mod;
+          }
+          modules[moduleCount - 8][8] = true;
+
+          if (typeNumber >= 7) {
+            const typeBits = getBCHTypeNumber(typeNumber);
+            for (let i = 0; i < 18; i++) {
+              const mod = ((typeBits >> i) & 1) === 1;
+              modules[Math.floor(i / 3)][(i % 3) + moduleCount - 8 - 3] = mod;
+              modules[(i % 3) + moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+            }
+          }
+
+          const rsBlocks = getRSBlocks(typeNumber, ecc);
+          const buffer = new QRBitBuffer();
+          buffer.put(QRMode.MODE_8BIT_BYTE, 4);
+          buffer.put(utf8Bytes.length, typeNumber < 10 ? 8 : 16);
+          for (let i = 0; i < utf8Bytes.length; i++) buffer.put(utf8Bytes[i], 8);
+
+          let totalDataCount = 0;
+          for (let i = 0; i < rsBlocks.length; i++) totalDataCount += rsBlocks[i].dataCount;
+
+          if (buffer.length + 4 <= totalDataCount * 8) buffer.put(0, 4);
+          while (buffer.length % 8 !== 0) buffer.putBit(false);
+          while (true) {
+            if (buffer.length >= totalDataCount * 8) break;
+            buffer.put(PAD0, 8);
+            if (buffer.length >= totalDataCount * 8) break;
+            buffer.put(PAD1, 8);
+          }
+
+          const data = createBytes(buffer, rsBlocks);
+
+          let inc = -1;
+          let row = moduleCount - 1;
+          let bitIndex = 7;
+          let byteIndex = 0;
+
+          for (let col = moduleCount - 1; col > 0; col -= 2) {
+            if (col === 6) col--;
+            while (true) {
+              for (let c = 0; c < 2; c++) {
+                if (modules[row][col - c] === null) {
+                  let dark = false;
+                  if (byteIndex < data.length) {
+                    dark = ((data[byteIndex] >>> bitIndex) & 1) === 1;
+                  }
+                  if (getMask(maskPattern, row, col - c)) dark = !dark;
+                  modules[row][col - c] = dark;
+                  bitIndex--;
+                  if (bitIndex === -1) {
+                    byteIndex++;
+                    bitIndex = 7;
+                  }
+                }
+              }
+              row += inc;
+              if (row < 0 || moduleCount <= row) {
+                row -= inc;
+                inc = -inc;
+                break;
+              }
+            }
+          }
+
+          let lostPoint = 0;
+          for (let r = 0; r < moduleCount; r++) {
+            for (let c = 0; c < moduleCount; c++) {
+              let sameCount = 0;
+              const dark = modules[r][c];
+              for (let dr = -1; dr <= 1; dr++) {
+                if (r + dr < 0 || moduleCount <= r + dr) continue;
+                for (let dc = -1; dc <= 1; dc++) {
+                  if (c + dc < 0 || moduleCount <= c + dc) continue;
+                  if (dr === 0 && dc === 0) continue;
+                  if (dark === modules[r + dr][c + dc]) sameCount++;
+                }
+              }
+              if (sameCount > 5) lostPoint += 3 + sameCount - 5;
+            }
+          }
+          for (let r = 0; r < moduleCount - 1; r++) {
+            for (let c = 0; c < moduleCount - 1; c++) {
+              let count = 0;
+              if (modules[r][c]) count++;
+              if (modules[r + 1][c]) count++;
+              if (modules[r][c + 1]) count++;
+              if (modules[r + 1][c + 1]) count++;
+              if (count === 0 || count === 4) lostPoint += 3;
+            }
+          }
+          let darkCount = 0;
+          for (let r = 0; r < moduleCount; r++) {
+            for (let c = 0; c < moduleCount; c++) {
+              if (modules[r][c]) darkCount++;
+            }
+          }
+          const ratio = Math.abs((100 * darkCount) / moduleCount / moduleCount - 50) / 5;
+          lostPoint += ratio * 10;
+
+          if (lostPoint < minLostPoint) {
+            minLostPoint = lostPoint;
+            bestModules = modules;
+          }
+        }
+
+        return { size: moduleCount, modules: bestModules };
+      }
+
+      return { generate };
+    })();
+
+    /* ============================================================================
+       TRILINGUAL DESIGNER CARD RENDERER (Matches Sample Layout & Clean Aesthetics)
+       ============================================================================ */
+    (function () {
+      const THEMES = {
+        navy: {
+          headerTop: '#0f2b62',
+          headerBot: '#15397a',
+          pageBg: '#f2f5fb',
+          linkColor: '#1d63dc',
+          ctaEnColor: '#0f2b62',
+          ctaSubColor: '#b4691e',
+          pillBg: '#ffffff',
+          pillBorder: '#d8e1ee',
+          qrColor: '#12326b',
+          footerBg: '#0f2b62',
+          hdrEnColor: '#ffffff',
+          hdrGuColor: '#f7c96c',
+          hdrUrColor: '#f7c96c',
+        },
+        heritage: {
+          headerTop: '#4a111a',
+          headerBot: '#102542',
+          pageBg: '#fbf7ef',
+          linkColor: '#9a6b1e',
+          ctaEnColor: '#4a111a',
+          ctaSubColor: '#8c5a18',
+          pillBg: '#ffffff',
+          pillBorder: '#decba4',
+          qrColor: '#000000',
+          footerBg: '#102542',
+          hdrEnColor: '#ffffff',
+          hdrGuColor: '#f7d58b',
+          hdrUrColor: '#f7d58b',
+        },
+        emerald: {
+          headerTop: '#063729',
+          headerBot: '#046c4e',
+          pageBg: '#f0fdf7',
+          linkColor: '#047857',
+          ctaEnColor: '#063729',
+          ctaSubColor: '#a16207',
+          pillBg: '#ffffff',
+          pillBorder: '#bce8d2',
+          qrColor: '#042f24',
+          footerBg: '#063729',
+          hdrEnColor: '#ffffff',
+          hdrGuColor: '#fde68a',
+          hdrUrColor: '#fde68a',
+        },
+        purple: {
+          headerTop: '#2e1065',
+          headerBot: '#5b21b6',
+          pageBg: '#f7f3ff',
+          linkColor: '#6d28d9',
+          ctaEnColor: '#2e1065',
+          ctaSubColor: '#b45309',
+          pillBg: '#ffffff',
+          pillBorder: '#ddd6fe',
+          qrColor: '#240b4c',
+          footerBg: '#2e1065',
+          hdrEnColor: '#ffffff',
+          hdrGuColor: '#fde68a',
+          hdrUrColor: '#fde68a',
+        },
+      };
+
+      const state = {
+        layout: 'card',
+        mode: 'url',
+        theme: 'navy',
+        aspect: 'portrait', // 'portrait' (1080x1920) | 'square' (1080x1080)
+        customLogoImg: null,
+      };
+
+      const canvas = document.getElementById('qr-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function roundRect(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.arcTo(x + w, y, x + w, y + h, rad);
+        c.arcTo(x + w, y + h, x, y + h, rad);
+        c.arcTo(x, y + h, x, y, rad);
+        c.arcTo(x, y, x + w, y, rad);
+        c.closePath();
+      }
+
+      /**
+       * Draws the crisp built-in AtoZ Digital Studio vector emblem inside the top white badge
+       * (automatically replaced if the user uploads a custom logo).
+       */
+      function drawBuiltInAtoZLogo(c, boxX, boxY, boxW, boxH) {
+        const cx = boxX + boxW / 2;
+        const scale = boxW / 320;
+        c.save();
+        c.translate(cx, boxY + boxH * 0.46);
+        c.scale(scale, scale);
+
+        // Rainbow Swoosh Arc behind AtoZ
+        const arcGrad = c.createLinearGradient(-115, -40, 115, 25);
+        arcGrad.addColorStop(0, '#0284c7');
+        arcGrad.addColorStop(0.35, '#9333ea');
+        arcGrad.addColorStop(0.7, '#ef4444');
+        arcGrad.addColorStop(1, '#f59e0b');
+        c.strokeStyle = arcGrad;
+        c.lineWidth = 7;
+        c.beginPath();
+        c.ellipse(-6, -12, 108, 36, -0.14, Math.PI * 0.72, Math.PI * 1.96);
+        c.stroke();
+
+        // Colorful graphic petals on right of Z
+        const petals = [
+          { color: '#ec4899', angle: -0.55 },
+          { color: '#8b5cf6', angle: -0.25 },
+          { color: '#06b6d4', angle: 0.05 },
+          { color: '#10b981', angle: 0.35 },
+        ];
+        petals.forEach((p) => {
+          c.save();
+          c.translate(78, -14);
+          c.rotate(p.angle);
+          c.fillStyle = p.color;
+          c.beginPath();
+          c.ellipse(22, 0, 22, 7, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        });
+
+        // "Ato" in Deep Navy + "Z" in Vibrant Orange-Red Gradient
+        c.textBaseline = 'middle';
+        c.font = '800 66px "Plus Jakarta Sans", Arial, sans-serif';
+        c.textAlign = 'right';
+        c.fillStyle = '#0f2b62';
+        c.fillText('Ato', 38, -8);
+
+        const zGrad = c.createLinearGradient(36, -38, 86, 18);
+        zGrad.addColorStop(0, '#f97316');
+        zGrad.addColorStop(1, '#dc2626');
+        c.textAlign = 'left';
+        c.fillStyle = zGrad;
+        c.fillText('Z', 37, -8);
+
+        // "Digital Studio"
+        c.textAlign = 'center';
+        c.fillStyle = '#026aa7';
+        c.font = '800 32px "Plus Jakarta Sans", Arial, sans-serif';
+        c.fillText('Digital Studio', 0, 34);
+
+        // Sub-tagline: IDEAS | PRINTS | CREATION
+        c.fillStyle = '#0f2b62';
+        c.font = '700 11px "Plus Jakarta Sans", Arial, sans-serif';
+        c.fillText('IDEAS  |  PRINTS  |  CREATION', 0, 58);
+
+        // Decorative side bars
+        c.strokeStyle = '#0284c7';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-116, 58);
+        c.lineTo(-86, 58);
+        c.moveTo(86, 58);
+        c.lineTo(116, 58);
+        c.stroke();
+
+        c.restore();
+      }
+
+      function wrapLines(c, text, maxW) {
+        if (!text) return [];
+        const words = text.split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (let i = 0; i < words.length; i++) {
+          const test = cur ? cur + ' ' + words[i] : words[i];
+          if (c.measureText(test).width > maxW && cur) {
+            lines.push(cur);
+            cur = words[i];
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+
+      function layoutBalancedPills(c, tags, maxRowWidth, padX, gapX) {
+        if (!tags.length) return [];
+        const measured = tags.map((t) => ({
+          text: t,
+          w: Math.ceil(c.measureText(t).width + padX * 2),
+        }));
+
+        const rows = [];
+        let curRow = [];
+        let curW = 0;
+        measured.forEach((item) => {
+          const needed = curRow.length > 0 ? curW + gapX + item.w : item.w;
+          if (curRow.length > 0 && needed > maxRowWidth) {
+            rows.push(curRow);
+            curRow = [item];
+            curW = item.w;
+          } else {
+            curRow.push(item);
+            curW = needed;
+          }
+        });
+        if (curRow.length > 0) rows.push(curRow);
+
+        return rows.map((rowItems) => {
+          const totalW = rowItems.reduce((acc, it, idx) => acc + it.w + (idx > 0 ? gapX : 0), 0);
+          return { items: rowItems, width: totalW };
+        });
+      }
+
+      function buildPayload() {
+        switch (state.mode) {
+          case 'url':
+            return document.getElementById('in-url').value.trim() || 'https://atozdigitalwork78.github.io';
+          case 'upi': {
+            const pa = document.getElementById('in-upi-id').value.trim() || 'studio@upi';
+            const pn = document.getElementById('in-upi-name').value.trim() || 'AtoZ Digital Studio';
+            const am = document.getElementById('in-upi-amt').value.trim();
+            const tn = document.getElementById('in-upi-note').value.trim();
+            let u = 'upi://pay?pa=' + encodeURIComponent(pa) + '&pn=' + encodeURIComponent(pn) + '&cu=INR';
+            if (am && Number(am) > 0) u += '&am=' + Number(am).toFixed(2);
+            if (tn) u += '&tn=' + encodeURIComponent(tn);
+            return u;
+          }
+          case 'whatsapp': {
+            const phone = document.getElementById('in-wa-phone').value.replace(/[^0-9]/g, '') || '919723930541';
+            const msg = document.getElementById('in-wa-msg').value.trim();
+            return msg ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg) : 'https://wa.me/' + phone;
+          }
+          case 'wifi': {
+            const ssid = document.getElementById('in-wifi-ssid').value.trim() || 'Studio_WiFi';
+            const pass = document.getElementById('in-wifi-pass').value;
+            return 'WIFI:T:WPA;S:' + ssid + ';P:' + pass + ';;';
+          }
+          case 'vcard': {
+            const name = document.getElementById('in-vc-name').value.trim() || 'Jakir Adam Parkheti';
+            const org = document.getElementById('in-vc-org').value.trim();
+            const phone = document.getElementById('in-vc-phone').value.trim();
+            const addr = document.getElementById('in-vc-addr').value.trim();
+            const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'FN:' + name, 'N:' + name + ';;;;'];
+            if (org) lines.push('ORG:' + org);
+            if (phone) lines.push('TEL;TYPE=CELL:' + phone);
+            if (addr) lines.push('ADR;TYPE=WORK:;;' + addr + ';;;;');
+            lines.push('END:VCARD');
+            return lines.join('\n');
+          }
+          case 'text':
+            return document.getElementById('in-text').value.trim() || 'AtoZ Digital Studio';
+          default:
+            return 'https://atozdigitalwork78.github.io';
+        }
+      }
+
+      function paintQR(c, qr, x, y, boxSize, fgColor, bgColor) {
+        const count = qr.size;
+        const mod = boxSize / count;
+        const quiet = Math.round(mod * 2);
+
+        c.fillStyle = bgColor;
+        c.fillRect(x - quiet, y - quiet, boxSize + quiet * 2, boxSize + quiet * 2);
+
+        c.fillStyle = fgColor;
+        for (let r = 0; r < count; r++) {
+          for (let col = 0; col < count; col++) {
+            if (qr.modules[r][col]) {
+              const rx = Math.round(x + col * mod);
+              const ry = Math.round(y + r * mod);
+              const rw = Math.round(x + (col + 1) * mod) - rx + 1;
+              const rh = Math.round(y + (r + 1) * mod) - ry + 1;
+              c.fillRect(rx, ry, rw, rh);
+            }
+          }
+        }
+      }
+
+      /**
+       * Renders the Trilingual Designer Card (Portrait 1080x1920 or Square 1080x1080)
+       * matching the clean aesthetic of the user's reference sample with a crisp,
+       * unobstructed, 100% scannable square QR code.
+       */
+      function renderTrilingualCard(qr) {
+        const isPortrait = state.aspect === 'portrait';
+        const W = 1080;
+        const H = isPortrait ? 1920 : 1080;
+        canvas.width = W;
+        canvas.height = H;
+        document.getElementById('dim-badge').textContent = W + ' × ' + H + ' px';
+
+        const th = THEMES[state.theme] || THEMES.navy;
+
+        // 1. Soft Light Page Background
+        ctx.fillStyle = th.pageBg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Measure Header Content (Logo + English + Gujarati + Urdu)
+        const hdrEn = document.getElementById('hdr-en').value.trim();
+        const hdrGu = document.getElementById('hdr-gu').value.trim();
+        const hdrUr = document.getElementById('hdr-ur').value.trim();
+
+        const rainbowH = isPortrait ? 10 : 7;
+        const logoTop = rainbowH + (isPortrait ? 42 : 18);
+        const logoW = isPortrait ? 380 : 210;
+        const logoH = isPortrait ? 225 : 112;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const enFontSize = isPortrait ? 48 : 30;
+        ctx.font = '800 ' + enFontSize + 'px "Plus Jakarta Sans", sans-serif';
+        const enLines = wrapLines(ctx, hdrEn, W - 110).slice(0, 2);
+
+        const guFontSize = isPortrait ? 38 : 22;
+        const urFontSize = isPortrait ? 36 : 21;
+
+        let cursorY = logoTop + logoH + (isPortrait ? 52 : 24);
+        const enLineH = isPortrait ? 58 : 36;
+        const enPositions = [];
+        enLines.forEach((line) => {
+          enPositions.push({ text: line, y: cursorY });
+          cursorY += enLineH;
+        });
+
+        let guY = null;
+        if (hdrGu) {
+          cursorY += isPortrait ? 14 : 6;
+          guY = cursorY;
+          cursorY += isPortrait ? 54 : 32;
+        }
+
+        let urY = null;
+        if (hdrUr) {
+          cursorY += isPortrait ? 16 : 6;
+          urY = cursorY;
+          cursorY += isPortrait ? 56 : 34;
+        }
+
+        const cardY = cursorY + (isPortrait ? 36 : 16);
+        const headerBandH = cardY + (isPortrait ? 85 : 55);
+
+        // 3. Draw Deep Navy Header Band & Rainbow Top Accent Strip
+        const hGrad = ctx.createLinearGradient(0, 0, 0, headerBandH);
+        hGrad.addColorStop(0, th.headerTop);
+        hGrad.addColorStop(1, th.headerBot);
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(0, 0, W, headerBandH);
+
+        const rGrad = ctx.createLinearGradient(0, 0, W, 0);
+        rGrad.addColorStop(0, '#0284c7');
+        rGrad.addColorStop(0.28, '#2563eb');
+        rGrad.addColorStop(0.55, '#9333ea');
+        rGrad.addColorStop(0.8, '#ef4444');
+        rGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = rGrad;
+        ctx.fillRect(0, 0, W, rainbowH);
+
+        // 4. Draw Top White Rounded Logo Badge
+        const logoX = Math.round((W - logoW) / 2);
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, logoX, logoTop, logoW, logoH, isPortrait ? 32 : 20);
+        ctx.fill();
+        ctx.restore();
+
+        if (state.customLogoImg) {
+          const pad = isPortrait ? 18 : 10;
+          const availW = logoW - pad * 2;
+          const availH = logoH - pad * 2;
+          const ratio = Math.min(availW / state.customLogoImg.width, availH / state.customLogoImg.height);
+          const dw = state.customLogoImg.width * ratio;
+          const dh = state.customLogoImg.height * ratio;
+          ctx.drawImage(
+            state.customLogoImg,
+            Math.round(logoX + (logoW - dw) / 2),
+            Math.round(logoTop + (logoH - dh) / 2),
+            Math.round(dw),
+            Math.round(dh)
+          );
+        } else {
+          drawBuiltInAtoZLogo(ctx, logoX, logoTop, logoW, logoH);
+        }
+
+        // 5. Draw Trilingual Header Texts
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = th.hdrEnColor;
+        ctx.font = '800 ' + enFontSize + 'px "Plus Jakarta Sans", sans-serif';
+        enPositions.forEach((item) => {
+          ctx.fillText(item.text, W / 2, item.y, W - 90);
+        });
+
+        if (guY !== null) {
+          ctx.fillStyle = th.hdrGuColor;
+          ctx.font = '600 ' + guFontSize + 'px "Noto Sans Gujarati", sans-serif';
+          ctx.fillText(hdrGu, W / 2, guY, W - 90);
+        }
+
+        if (urY !== null) {
+          ctx.fillStyle = th.hdrUrColor;
+          ctx.font = '700 ' + urFontSize + 'px "Noto Nastaliq Urdu", serif';
+          ctx.fillText(hdrUr, W / 2, urY - (isPortrait ? 4 : 2), W - 90);
+        }
+
+        // 6. Measure Footer & Service Pills
+        const fLeft = document.getElementById('card-footer-left').value.trim();
+        const fSub = document.getElementById('card-footer-sub').value.trim();
+        const fLabel = document.getElementById('card-footer-label').value.trim();
+        const fRight = document.getElementById('card-footer-right').value.trim();
+        const hasFooter = Boolean(fLeft || fSub || fRight);
+
+        const footMargin = isPortrait ? 56 : 40;
+        const footBottomGap = isPortrait ? 38 : 18;
+        const footH = hasFooter ? (isPortrait ? 168 : 96) : 0;
+        const footY = H - footBottomGap - footH;
+
+        const rawTags = document.getElementById('card-tags').value.trim();
+        const tags = rawTags ? rawTags.split(',').map((t) => t.trim()).filter(Boolean) : [];
+        const pillFontSize = isPortrait ? 24 : 15;
+        const pillH = isPortrait ? 54 : 32;
+        const pillPadX = isPortrait ? 26 : 16;
+        const pillGapX = isPortrait ? 16 : 10;
+        const pillGapY = isPortrait ? 16 : 8;
+
+        ctx.font = '700 ' + pillFontSize + 'px "Plus Jakarta Sans", "Noto Nastaliq Urdu", sans-serif';
+        const pillRows = layoutBalancedPills(ctx, tags, W - 100, pillPadX, pillGapX).slice(0, isPortrait ? 3 : 2);
+        const pillsBlockH = pillRows.length > 0
+          ? pillRows.length * pillH + (pillRows.length - 1) * pillGapY
+          : 0;
+
+        const bottomBoundary = hasFooter ? footY : H - 24;
+        const gapCardToPills = pillsBlockH > 0 ? (isPortrait ? 40 : 14) : 0;
+        const gapPillsToFooter = isPortrait ? 36 : 14;
+
+        const cardW = isPortrait ? 760 : 540;
+        const cardX = Math.round((W - cardW) / 2);
+        const cardH = Math.max(
+          isPortrait ? 680 : 380,
+          bottomBoundary - cardY - pillsBlockH - gapCardToPills - gapPillsToFooter
+        );
+
+        // 7. Draw Clean White Elevated QR Card
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 35, 75, 0.14)';
+        ctx.shadowBlur = 36;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, cardX, cardY, cardW, cardH, isPortrait ? 42 : 28);
+        ctx.fill();
+        ctx.restore();
+
+        // 8. Calculate Symmetric Top/Bottom Padding & Trilingual Captions inside QR Card
+        const ctaEn = document.getElementById('cta-en').value.trim();
+        const ctaGu = document.getElementById('cta-gu').value.trim();
+        const ctaUr = document.getElementById('cta-ur').value.trim();
+        const dispLink = document.getElementById('card-display-link').value.trim();
+
+        const enCtaSize = isPortrait ? 33 : 21;
+        const guCtaSize = isPortrait ? 26 : 16;
+        const urCtaSize = isPortrait ? 26 : 16;
+        const linkSize = isPortrait ? 27 : 18;
+
+        const enCtaH = ctaEn ? (isPortrait ? 44 : 26) : 0;
+        const guCtaH = ctaGu ? (isPortrait ? 40 : 23) : 0;
+        const urCtaH = ctaUr ? (isPortrait ? 52 : 32) : 0;
+        const linkH = dispLink ? (isPortrait ? 42 : 25) : 0;
+
+        const hasAnyCaption = Boolean(ctaEn || ctaGu || ctaUr || dispLink);
+        const qrToCaptionsGap = hasAnyCaption ? (isPortrait ? 34 : 16) : 0;
+        const totalCaptionsH = qrToCaptionsGap + enCtaH + guCtaH + urCtaH + linkH;
+
+        const edgePad = isPortrait ? 52 : 22;
+        const qrDim = Math.round(Math.min(
+          cardW - (isPortrait ? 210 : 180),
+          cardH - edgePad * 2 - totalCaptionsH
+        ));
+
+        // Center [QR + Trilingual Captions + Link] vertically inside cardH!
+        const blockH = qrDim + totalCaptionsH;
+        const topOffset = Math.round((cardH - blockH) / 2);
+
+        const qrX = Math.round((W - qrDim) / 2);
+        const qrY = Math.round(cardY + topOffset);
+
+        paintQR(ctx, qr, qrX, qrY, qrDim, th.qrColor, '#ffffff');
+
+        // Draw Trilingual Captions & Link cleanly below QR
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let capY = qrY + qrDim + qrToCaptionsGap;
+
+        if (ctaEn) {
+          ctx.fillStyle = th.ctaEnColor;
+          ctx.font = '800 ' + enCtaSize + 'px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(ctaEn, W / 2, capY + enCtaH / 2, cardW - 60);
+          capY += enCtaH;
+        }
+
+        if (ctaGu) {
+          ctx.fillStyle = th.ctaSubColor;
+          ctx.font = '600 ' + guCtaSize + 'px "Noto Sans Gujarati", sans-serif';
+          ctx.fillText(ctaGu, W / 2, capY + guCtaH / 2, cardW - 60);
+          capY += guCtaH;
+        }
+
+        if (ctaUr) {
+          ctx.fillStyle = th.ctaSubColor;
+          ctx.font = '700 ' + urCtaSize + 'px "Noto Nastaliq Urdu", serif';
+          ctx.fillText(ctaUr, W / 2, capY + urCtaH / 2 - (isPortrait ? 3 : 2), cardW - 60);
+          capY += urCtaH;
+        }
+
+        if (dispLink) {
+          ctx.fillStyle = th.linkColor;
+          ctx.font = '800 ' + linkSize + 'px "Plus Jakarta Sans", Arial, sans-serif';
+          ctx.fillText(dispLink, W / 2, capY + linkH / 2 + (isPortrait ? 4 : 2), cardW - 60);
+        }
+
+        // 9. Draw Service Pills
+        if (pillRows.length > 0) {
+          const pillsStartY = cardY + cardH + gapCardToPills;
+          ctx.font = '700 ' + pillFontSize + 'px "Plus Jakarta Sans", "Noto Nastaliq Urdu", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          pillRows.forEach((row, rIdx) => {
+            let rx = Math.round((W - row.width) / 2);
+            const ry = Math.round(pillsStartY + rIdx * (pillH + pillGapY));
+
+            row.items.forEach((item) => {
+              ctx.save();
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.05)';
+              ctx.shadowBlur = 8;
+              ctx.shadowOffsetY = 3;
+              ctx.fillStyle = th.pillBg;
+              roundRect(ctx, rx, ry, item.w, pillH, pillH / 2);
+              ctx.fill();
+              ctx.restore();
+
+              ctx.strokeStyle = th.pillBorder;
+              ctx.lineWidth = 1.6;
+              roundRect(ctx, rx, ry, item.w, pillH, pillH / 2);
+              ctx.stroke();
+
+              ctx.fillStyle = th.ctaEnColor;
+              ctx.fillText(item.text, rx + item.w / 2, ry + pillH / 2);
+              rx += item.w + pillGapX;
+            });
+          });
+        }
+
+        // 10. Draw Dark Navy Rounded Footer Bar
+        if (hasFooter) {
+          const footW = W - footMargin * 2;
+          ctx.fillStyle = th.footerBg;
+          roundRect(ctx, footMargin, footY, footW, footH, isPortrait ? 30 : 20);
+          ctx.fill();
+
+          const innerPadX = isPortrait ? 40 : 26;
+          const hasLeft = Boolean(fLeft || fSub);
+          const hasRight = Boolean(fRight);
+
+          if (hasLeft && hasRight) {
+            const leftMaxW = footW * 0.57;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            if (fLeft && fSub) {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '600 ' + (isPortrait ? 24 : 16) + 'px "Plus Jakarta Sans", sans-serif';
+              const addrLines = wrapLines(ctx, fLeft, leftMaxW).slice(0, 2);
+              if (addrLines.length === 2) {
+                ctx.fillText(addrLines[0], footMargin + innerPadX, footY + footH * 0.25, leftMaxW);
+                ctx.fillText(addrLines[1], footMargin + innerPadX, footY + footH * 0.48, leftMaxW);
+                ctx.fillStyle = '#f7c96c';
+                ctx.font = '600 ' + (isPortrait ? 22 : 15) + 'px "Noto Sans Gujarati", sans-serif';
+                ctx.fillText(fSub, footMargin + innerPadX, footY + footH * 0.76, leftMaxW);
+              } else {
+                ctx.fillText(addrLines[0], footMargin + innerPadX, footY + footH * 0.34, leftMaxW);
+                ctx.fillStyle = '#f7c96c';
+                ctx.font = '600 ' + (isPortrait ? 22 : 15) + 'px "Noto Sans Gujarati", sans-serif';
+                ctx.fillText(fSub, footMargin + innerPadX, footY + footH * 0.68, leftMaxW);
+              }
+            } else {
+              const singleAddr = fLeft || fSub;
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '600 ' + (isPortrait ? 25 : 17) + 'px "Plus Jakarta Sans", "Noto Sans Gujarati", sans-serif';
+              const wrapped = wrapLines(ctx, singleAddr, leftMaxW).slice(0, 2);
+              if (wrapped.length === 2) {
+                ctx.fillText(wrapped[0], footMargin + innerPadX, footY + footH * 0.36, leftMaxW);
+                ctx.fillText(wrapped[1], footMargin + innerPadX, footY + footH * 0.66, leftMaxW);
+              } else {
+                ctx.fillText(wrapped[0], footMargin + innerPadX, footY + footH * 0.5, leftMaxW);
+              }
+            }
+
+            // Right Column: WhatsApp / Call Label + Large Bold Number
+            const rightMaxW = footW * 0.36;
+            ctx.textAlign = 'right';
+            if (fLabel) {
+              ctx.fillStyle = '#f7c96c';
+              ctx.font = '600 ' + (isPortrait ? 22 : 14) + 'px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText(fLabel, footMargin + footW - innerPadX, footY + footH * 0.32, rightMaxW);
+
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '800 ' + (isPortrait ? 44 : 28) + 'px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText(fRight, footMargin + footW - innerPadX, footY + footH * 0.67, rightMaxW);
+            } else {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '800 ' + (isPortrait ? 44 : 30) + 'px "Plus Jakarta Sans", sans-serif';
+              ctx.fillText(fRight, footMargin + footW - innerPadX, footY + footH * 0.5, rightMaxW);
+            }
+          } else {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 ' + (isPortrait ? 28 : 19) + 'px "Plus Jakarta Sans", "Noto Sans Gujarati", sans-serif';
+            ctx.fillText(fLeft || fSub || fRight, W / 2, footY + footH / 2, footW - 48);
+          }
+        }
+      }
+
+      function renderPlainQR(qr) {
+        const fg = document.getElementById('plain-fg').value;
+        const bg = document.getElementById('plain-bg').value;
+        const topLbl = document.getElementById('plain-top-lbl').value.trim();
+        const botLbl = document.getElementById('plain-bot-lbl').value.trim();
+
+        const topH = topLbl ? 110 : 0;
+        const botH = botLbl ? 110 : 0;
+        const W = 1000;
+        const H = 1000 + topH + botH;
+
+        canvas.width = W;
+        canvas.height = H;
+        document.getElementById('dim-badge').textContent = W + ' × ' + H + ' px';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        paintQR(ctx, qr, 100, 100 + topH, 800, fg, bg);
+
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 42px "Plus Jakarta Sans", "Noto Nastaliq Urdu", sans-serif';
+        if (topLbl) ctx.fillText(topLbl, W / 2, 62, 900);
+        if (botLbl) ctx.fillText(botLbl, W / 2, 900 + topH + 55, 900);
+      }
+
+      function refresh() {
+        const payload = buildPayload();
+        document.getElementById('encoded-display').textContent = 'QR Encoded Data: ' + payload;
+        const qr = QRCore.generate(payload, 'M');
+
+        if (state.layout === 'card') {
+          renderTrilingualCard(qr);
+        } else {
+          renderPlainQR(qr);
+        }
+      }
+
+      document.querySelectorAll('.layout-card-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.layout = btn.dataset.layout;
+          document.querySelectorAll('.layout-card-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          document.getElementById('card-design-section').classList.toggle('hidden', state.layout !== 'card');
+          document.getElementById('plain-design-section').classList.toggle('hidden', state.layout !== 'plain');
+          refresh();
+        });
+      });
+
+      const modeLabels = {
+        url: 'Website / URL',
+        upi: 'UPI Payment',
+        whatsapp: 'WhatsApp Chat',
+        wifi: 'Wi-Fi Network',
+        vcard: 'Contact vCard',
+        text: 'Plain / Multilingual Text',
+      };
+
+      document.querySelectorAll('.mode-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.getElementById('mode-tag').textContent = modeLabels[state.mode];
+          document.querySelectorAll('.mode-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.mode-box').forEach((box) => box.classList.add('hidden'));
+          document.getElementById('form-' + state.mode).classList.remove('hidden');
+          refresh();
+        });
+      });
+
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.theme = btn.dataset.theme;
+          document.querySelectorAll('.theme-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          refresh();
+        });
+      });
+
+      document.getElementById('card-aspect').addEventListener('change', (e) => {
+        state.aspect = e.target.value;
+        refresh();
+      });
+
+      const logoInput = document.getElementById('logo-upload');
+      const clearLogoBtn = document.getElementById('btn-clear-logo');
+
+      logoInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.customLogoImg = img;
+            clearLogoBtn.classList.remove('hidden');
+            refresh();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      clearLogoBtn.addEventListener('click', () => {
+        state.customLogoImg = null;
+        logoInput.value = '';
+        clearLogoBtn.classList.add('hidden');
+        refresh();
+      });
+
+      document.querySelector('.container').addEventListener('input', (e) => {
+        if (e.target.id === 'plain-fg') {
+          document.getElementById('plain-fg-hex').textContent = e.target.value.toUpperCase();
+        } else if (e.target.id === 'plain-bg') {
+          document.getElementById('plain-bg-hex').textContent = e.target.value.toUpperCase();
+        } else if (e.target.id === 'in-url') {
+          const clean = e.target.value.trim().replace(/^https?:\/\//i, '');
+          document.getElementById('card-display-link').value = clean;
+        }
+        refresh();
+      });
+
+      document.getElementById('btn-download-png').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = state.layout === 'card'
+          ? 'AtoZ-Digital-Studio-QR-' + state.aspect + '.png'
+          : 'AtoZ-QR-Plain-1000px.png';
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+
+      document.getElementById('btn-download-pure-png').addEventListener('click', () => {
+        const payload = buildPayload();
+        const qr = QRCore.generate(payload, 'M');
+        const off = document.createElement('canvas');
+        off.width = 1000;
+        off.height = 1000;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, 1000, 1000);
+        paintQR(octx, qr, 100, 100, 800, '#000000', '#ffffff');
+
+        const link = document.createElement('a');
+        link.download = 'Pure-QR-Code-1000px.png';
+        link.href = off.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+
+      document.getElementById('btn-download-svg').addEventListener('click', () => {
+        const payload = buildPayload();
+        const qr = QRCore.generate(payload, 'M');
+        const count = qr.size;
+        const mod = 20;
+        const pad = 80;
+        const dim = count * mod + pad * 2;
+        const fg = state.layout === 'plain'
+          ? document.getElementById('plain-fg').value
+          : THEMES[state.theme].qrColor;
+        const bg = state.layout === 'plain'
+          ? document.getElementById('plain-bg').value
+          : '#ffffff';
+
+        let rects = '';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.modules[r][c]) {
+              rects += '<rect x="' + (pad + c * mod) + '" y="' + (pad + r * mod) + '" width="' + mod + '" height="' + mod + '" />';
+            }
+          }
+        }
+        const svg = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + dim + ' ' + dim + '" width="' + dim + '" height="' + dim + '">\n' +
+          '  <rect width="' + dim + '" height="' + dim + '" fill="' + bg + '"/>\n' +
+          '  <g fill="' + fg + '">' + rects + '</g>\n' +
+          '</svg>';
+
+        const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = 'QR-Vector-CorelDRAW.svg';
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(refresh);
+      }
+      refresh();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Image Compressor & Resizer (Target KB)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
+    .container { max-width: 800px; margin: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
+
+    .card {
+      background: #1e232d; border: 1px solid #2e3646; border-radius: 10px; padding: 18px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 6px 0; font-size: 20px; color: #4fc3f7; }
+    .sub { margin: 0 0 15px 0; font-size: 13px; color: #9aa5b1; line-height: 1.5; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field label { display: block; font-size: 12px; color: #9aa5b1; margin-bottom: 5px; font-weight: bold; }
+    .field select, .field input[type="text"], .field input[type="number"], .field input[type="file"] {
+      width: 100%; background: #14171d; border: 1px solid #3c4657; color: #fff;
+      padding: 10px; border-radius: 8px; font-size: 14px; outline: none; transition: 0.2s;
+    }
+    .field input[type="file"] { border: 1px dashed #4fc3f7; cursor: pointer; }
+    .field input:focus, .field select:focus { border-color: #4fc3f7; }
+
+    .btn {
+      background: #262d38; color: #fff; border: 1px solid #3c4657;
+      padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: bold;
+      cursor: pointer; transition: 0.15s; width: 100%; margin-top: 15px;
+    }
+    .btn:hover:not(:disabled) { background: #343e4e; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary { background: #0288d1; border-color: #039be5; font-size: 15px; padding: 12px; }
+    .btn.primary:hover:not(:disabled) { background: #039be5; }
+    .btn.success { background: #2e7d32; border-color: #4caf50; display: none; font-size: 15px; padding: 12px; }
+    .btn.success:hover { background: #388e3c; }
+
+    .compressor-preview {
+      display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;
+    }
+    .preview-box {
+      flex: 1; min-width: 240px; background: #14171d; border: 2px dashed #3c4657;
+      border-radius: 10px; padding: 15px; text-align: center; position: relative;
+    }
+    .preview-box img { max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 6px; margin-bottom: 10px; background: #000; min-height: 100px; }
+    .preview-box .info { font-size: 13px; color: #cbd2d9; margin-bottom: 8px; font-weight: bold; }
+    .preview-box .size-badge { display: inline-block; background: #262d38; padding: 5px 12px; border-radius: 20px; font-size: 13px; color: #fff; border: 1px solid #3c4657; }
+    
+    .status-box {
+      margin-top: 15px; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: bold;
+      text-align: center; background: #262d38; color: #9aa5b1; display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>🗜️ Image Compressor & Resizer</h1>
+    <p class="sub">Exact Target KB (jaise 50 KB, 200 KB) me photo compress karein. Online forms, exams aur government portals ke liye perfect tool. JPG, PNG aur WebP support karta hai.</p>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>1. Image Select Karein:</label>
+        <input type="file" id="compInput" accept="image/jpeg, image/png, image/webp" />
+      </div>
+      <div class="field">
+        <label>2. Target Size (KB me likhein, e.g. 50):</label>
+        <input type="number" id="compTargetKb" value="50" min="5" max="5000" />
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-top: 12px;">
+      <div class="field">
+        <label>Output Format:</label>
+        <select id="compFormat" onchange="updateCompFormatInfo()">
+          <option value="image/jpeg" selected>JPG (.jpg)</option>
+          <option value="image/webp">WebP (.webp)</option>
+          <option value="image/png">PNG (.png - No KB limit)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Size / Dimension Preset:</label>
+        <select id="compPreset" onchange="onCompPresetChange()">
+          <option value="original">Keep Original Size</option>
+          <option value="passport">Passport (35x45 mm)</option>
+          <option value="signature">Signature (2x1 inch)</option>
+          <option value="custom">Custom Size (Pixels)</option>
+        </select>
+      </div>
+      <div class="field" id="compCustomDimWrap" style="display:none;">
+        <label>Custom Size (Width x Height):</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" id="compWidth" placeholder="W" value="413" />
+          <input type="number" id="compHeight" placeholder="H" value="531" />
+        </div>
+      </div>
+    </div>
+
+    <button type="button" id="compBtn" class="btn primary" onclick="runCompressor()">⚡ Compress & Resize Image</button>
+
+    <div class="compressor-preview" id="compPreviewWrap" style="display: none;">
+      <div class="preview-box">
+        <div class="info">Original Image</div>
+        <img id="compOrigImg" src="" alt="Original" />
+        <br/>
+        <span class="size-badge" id="compOrigSize">0 KB</span>
+      </div>
+      <div class="preview-box" style="border-color: #00e676;">
+        <div class="info" style="color:#00e676;">Compressed Result</div>
+        <img id="compOutImg" src="" alt="Compressed" />
+        <br/>
+        <span class="size-badge" id="compOutSize" style="background:#2e7d32; border-color:#4caf50;">0 KB</span>
+      </div>
+    </div>
+
+    <div class="status-box" id="compStatusBox"></div>
+
+    <button type="button" id="compDownloadBtn" class="btn success" onclick="downloadCompressed()">💾 Download Compressed Image</button>
+  </div>
+</div>
+
+<script>
+  let compRawImage = null;
+  let compFinalBlob = null;
+  let compFinalFileName = "compressed_image.jpg";
+
+  const compInput = document.getElementById('compInput');
+  const compTargetKb = document.getElementById('compTargetKb');
+  const compFormat = document.getElementById('compFormat');
+  const compPreset = document.getElementById('compPreset');
+  const compBtn = document.getElementById('compBtn');
+  const compDownloadBtn = document.getElementById('compDownloadBtn');
+  const compPreviewWrap = document.getElementById('compPreviewWrap');
+  const compStatusBox = document.getElementById('compStatusBox');
+
+  // Image load hone par
+  compInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    compPreviewWrap.style.display = 'none';
+    compDownloadBtn.style.display = 'none';
+    compStatusBox.style.display = 'none';
+    compFinalBlob = null;
+
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      compRawImage = img;
+      
+      // Original Preview
+      document.getElementById('compOrigImg').src = url;
+      document.getElementById('compOrigSize').innerText = `${(file.size / 1024).toFixed(1)} KB`;
+      
+      updateCompFormatInfo();
+    };
+    img.src = url;
+  });
+
+  // Preset change par custom dimension show/hide
+  function onCompPresetChange() {
+    const val = compPreset.value;
+    document.getElementById('compCustomDimWrap').style.display = (val === 'custom') ? 'block' : 'none';
+  }
+
+  // File name extension update
+  function updateCompFormatInfo() {
+    const fmt = compFormat.value;
+    const ext = fmt === 'image/jpeg' ? '.jpg' : fmt === 'image/png' ? '.png' : '.webp';
+    compFinalFileName = `compressed_image${ext}`;
+  }
+
+  // Canvas to Blob Promise wrapper
+  function getCanvasBlob(canvas, format, quality) {
+    return new Promise(resolve => canvas.toBlob(resolve, format, quality));
+  }
+
+  // MAIN COMPRESSION LOGIC
+  async function runCompressor() {
+    if (!compRawImage) {
+      alert("Pehle koi image select karein!");
+      return;
+    }
+
+    const targetKB = parseInt(compTargetKb.value, 10);
+    if (isNaN(targetKB) || targetKB < 1) {
+      alert("Valid target size in KB dalain (e.g. 50)");
+      return;
+    }
+    
+    compBtn.disabled = true;
+    compBtn.innerText = "⏳ Compressing... Please wait...";
+    compDownloadBtn.style.display = 'none';
+    compStatusBox.style.display = 'none';
+
+    const format = compFormat.value;
+    const targetBytes = targetKB * 1024;
+
+    // 1. Dimensions Calculation
+    let targetW = compRawImage.naturalWidth;
+    let targetH = compRawImage.naturalHeight;
+
+    const preset = compPreset.value;
+    if (preset === 'passport') {
+      targetW = 413; targetH = 531; // 35x45mm @ 300dpi
+    } else if (preset === 'signature') {
+      targetW = 600; targetH = 300; // 2x1 inch @ 300dpi
+    } else if (preset === 'custom') {
+      targetW = parseInt(document.getElementById('compWidth').value, 10) || targetW;
+      targetH = parseInt(document.getElementById('compHeight').value, 10) || targetH;
+    }
+
+    // 2. Draw to Canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    
+    // Transparent PNG ko JPG me convert karte waqt background white karna zaroori hai
+    if (format === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+    
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(compRawImage, 0, 0, targetW, targetH);
+
+    // 3. Compression (Binary Search)
+    let bestBlob = null;
+
+    if (format === 'image/png') {
+      // PNG lossless hota hai, isme quality adjust nahi hoti
+      bestBlob = await getCanvasBlob(canvas, format);
+    } else {
+      // JPG/WebP ke liye check karo ki kya max quality (0.95) par size limit ke andar aa raha hai
+      let testBlob = await getCanvasBlob(canvas, format, 0.95);
+      if (testBlob.size <= targetBytes) {
+        bestBlob = testBlob; // Size pehle se hi kam hai
+      } else {
+        // Binary Search algorithm (0.1 se 0.95 ke beech)
+        let min = 0.1, max = 0.95;
+        for (let i = 0; i < 8; i++) {
+          let mid = (min + max) / 2;
+          testBlob = await getCanvasBlob(canvas, format, mid);
+          
+          if (testBlob.size > targetBytes) {
+            max = mid; // File badi hai, quality kam karo
+          } else {
+            bestBlob = testBlob; // File choti hai, save karo
+            min = mid; // Aur zyada quality try karo
+          }
+        }
+        
+        // Agar lowest quality (0.1) par bhi size limit cross ho raha hai
+        if (!bestBlob) {
+          bestBlob = await getCanvasBlob(canvas, format, 0.1);
+        }
+      }
+    }
+
+    // 4. UI Update & Results
+    if (bestBlob) {
+      compFinalBlob = bestBlob;
+      const outUrl = URL.createObjectURL(bestBlob);
+      
+      document.getElementById('compOutImg').src = outUrl;
+      document.getElementById('compOutSize').innerText = `${(bestBlob.size / 1024).toFixed(1)} KB`;
+      
+      compPreviewWrap.style.display = 'flex';
+      compDownloadBtn.style.display = 'block';
+      
+      // Status Message
+      compStatusBox.style.display = 'block';
+      if (bestBlob.size > targetBytes) {
+        compStatusBox.style.background = '#ef6c0033';
+        compStatusBox.style.color = '#ff9800';
+        compStatusBox.style.border = '1px solid #ef6c00';
+        compStatusBox.innerHTML = `⚠️ Target ${targetKB} KB tha, par image ${(bestBlob.size/1024).toFixed(1)} KB se kam nahi ho payi. Kripya dimensions chhote karein.`;
+      } else {
+        compStatusBox.style.background = '#2e7d3233';
+        compStatusBox.style.color = '#00e676';
+        compStatusBox.style.border = '1px solid #2e7d32';
+        compStatusBox.innerHTML = `✅ Success! Image compress ho gayi: ${(bestBlob.size / 1024).toFixed(1)} KB (Target: ${targetKB} KB)`;
+      }
+    } else {
+      compStatusBox.style.display = 'block';
+      compStatusBox.style.background = '#d32f2f33';
+      compStatusBox.style.color = '#ef5350';
+      compStatusBox.innerHTML = "❌ Error: Compression failed. Try again.";
+    }
+
+    compBtn.disabled = false;
+    compBtn.innerText = "⚡ Compress & Resize Image";
+  }
+
+  // Download Function
+  function downloadCompressed() {
+    if (!compFinalBlob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(compFinalBlob);
+    a.download = compFinalFileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    
+    // Cleanup
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+</script>
+</body>
+</html>

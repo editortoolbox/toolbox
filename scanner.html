@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>📷 Document Scanner (Camera + Gallery/Desktop)</title>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #14171d; color: #e4e7ec; display: flex; flex-direction: column; min-height: 100vh; }
+
+    header {
+      background: #0f1217; padding: 11px 14px; border-bottom: 1px solid #2a313d;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 50;
+    }
+    h1 { margin: 0; font-size: 16px; color: #4fc3f7; }
+
+    .container {
+      width: 100%; max-width: 1160px; margin: 0 auto; padding: 12px;
+      display: grid; grid-template-columns: 375px 1fr; gap: 14px; align-items: start;
+    }
+    @media (max-width: 880px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #1a1f29; border: 1px solid #2c3545; border-radius: 10px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel h2 { margin: 0; font-size: 14px; color: #90caf9; border-bottom: 1px solid #2c3545; padding-bottom: 7px; }
+
+    label.field-lbl { display: block; font-size: 12px; color: #cfd8dc; margin-bottom: 5px; font-weight: 600; }
+
+    /* Sirf 2 Import Blocks: 1) Camera Scan, 2) Gallery/Desktop + Drag & Drop */
+    .cam-card {
+      background: #1565c0; border: 1px solid #42a5f5; border-radius: 9px;
+      padding: 12px; text-align: center; cursor: pointer; font-weight: bold; font-size: 13px; color: #fff;
+    }
+    .cam-card:hover { background: #1976d2; }
+
+    .drop-zone {
+      background: #12161d; border: 2px dashed #4fc3f7; border-radius: 9px;
+      padding: 14px 10px; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .drop-zone.dragover { background: #0d2538; border-color: #00e676; }
+    .drop-zone p { margin: 0; font-size: 13px; color: #e1f5fe; font-weight: bold; }
+    .drop-zone span { display: block; margin-top: 4px; font-size: 11px; color: #90a4ae; }
+
+    select, input[type="range"] {
+      width: 100%; background: #12161d; color: #fff; border: 1px solid #394458;
+      padding: 8px; border-radius: 6px; font-size: 13px;
+    }
+    input[type="range"] { padding: 0; accent-color: #4fc3f7; cursor: pointer; }
+
+    .filter-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .chip {
+      background: #242c3a; color: #e0f7fa; border: 1px solid #3c4b61;
+      padding: 8px 6px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center;
+    }
+    .chip.active { background: #0288d1; border-color: #4fc3f7; color: #fff; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: #262e3d; color: #fff; border: 1px solid #3d495e;
+      padding: 9px 12px; border-radius: 7px; font-size: 13px; font-weight: bold; cursor: pointer;
+    }
+    button.primary { background: #0288d1; border-color: #29b6f6; }
+    button.success { background: #2e7d32; border-color: #4caf50; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .workspace {
+      background: #1a1f29; border: 1px solid #2c3545; border-radius: 10px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid #2c3545; padding-bottom: 8px; }
+    .tab-btn { flex: 1; padding: 8px; font-size: 12px; }
+    .tab-btn.active { background: #0288d1; border-color: #4fc3f7; }
+
+    .canvas-stage {
+      background: #11151c; border: 1px solid #2c3545; border-radius: 8px;
+      min-height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px; overflow: hidden; position: relative; gap: 10px;
+    }
+    canvas {
+      max-width: 100%; max-height: 520px; border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.55); touch-action: none;
+    }
+
+    #liveCamBox {
+      display: none; width: 100%; flex-direction: column; align-items: center; gap: 10px;
+    }
+    #liveVideo {
+      width: 100%; max-width: 540px; border-radius: 8px; background: #000; display: block;
+    }
+
+    .pages-strip {
+      display: flex; gap: 10px; overflow-x: auto; padding: 8px;
+      background: #12161d; border: 1px solid #283140; border-radius: 8px; min-height: 115px; align-items: center;
+    }
+    .page-thumb {
+      position: relative; flex: 0 0 auto; width: 78px; background: #1e2430;
+      border: 2px solid #3c4b61; border-radius: 6px; padding: 4px; text-align: center;
+    }
+    .page-thumb img { width: 100%; height: 84px; object-fit: contain; background: #fff; border-radius: 3px; display: block; }
+    .page-thumb span { display: block; font-size: 10px; color: #cfd8dc; margin-top: 3px; font-weight: bold; }
+    .page-thumb .del-pg {
+      position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0;
+      border-radius: 50%; background: #c62828; border: 1px solid #fff; font-size: 11px; line-height: 18px;
+    }
+
+    .note { font-size: 11px; color: #b0bec5; line-height: 1.45; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📷 Document Scanner (Camera + Gallery/Desktop)</h1>
+  <span id="statusLbl" style="font-size:12px; color:#ffd54f;">Camera se photo khinchein ya Gallery/Desktop se import karein</span>
+</header>
+
+<div class="container">
+  <!-- Left Settings Panel -->
+  <div class="panel">
+    <h2>1. Camera ya File Import</h2>
+
+    <!-- Block 1: Camera Scan -->
+    <div class="cam-card" id="cameraBtn">📸 Camera Scan</div>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
+
+    <!-- Block 2: Gallery / Desktop + Drag & Drop (Merged) -->
+    <div class="drop-zone" id="dropZone">
+      <p>📂 Gallery / Desktop Se Chunein ya Drag &amp; Drop</p>
+      <span>Single ya Multiple Images • Photo Khinchne / Aane Par Auto Corner</span>
+    </div>
+    <input type="file" id="photoInput" accept="image/*" multiple style="display:none;" />
+
+    <div class="btn-row">
+      <button type="button" id="autoEdgeBtn" style="flex:1;" disabled>🎯 Auto Corners</button>
+      <button type="button" id="fullEdgeBtn" style="flex:1;" disabled>⬜ Full Image</button>
+      <button type="button" id="rotateBtn" disabled>↻ 90°</button>
+    </div>
+
+    <h2>2. Scan Filter (Safed Background)</h2>
+    <div class="filter-grid" id="filterGroup">
+      <button type="button" class="chip active" data-mode="bw">📄 B&amp;W Scan (Safed)</button>
+      <button type="button" class="chip" data-mode="magic">✨ Magic Color</button>
+      <button type="button" class="chip" data-mode="gray">🩶 Grayscale</button>
+      <button type="button" class="chip" data-mode="orig">🖼️ Original Photo</button>
+    </div>
+
+    <div>
+      <label class="field-lbl">Safedi / Background Clean: <span id="threshVal">18</span></label>
+      <input type="range" id="threshRange" min="-30" max="55" value="18" />
+    </div>
+
+    <div>
+      <label class="field-lbl">Text Darkness / Contrast: <span id="contrastVal">38</span></label>
+      <input type="range" id="contrastRange" min="0" max="80" value="38" />
+    </div>
+
+    <h2>3. Add &amp; Save (PDF / JPG)</h2>
+    <div>
+      <label class="field-lbl">PDF Page Size:</label>
+      <select id="pdfPageSize">
+        <option value="a4" selected>A4 Size (Standard Print)</option>
+        <option value="fit">Exact Scan Size (Auto Fit)</option>
+        <option value="letter">Letter Size</option>
+      </select>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="primary" id="addPageBtn" style="flex:1;" disabled>➕ Add Page (<span id="pageCount">0</span>)</button>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="success" id="savePdfBtn" style="flex:1;" disabled>📑 Save PDF (All Pages)</button>
+      <button type="button" class="primary" id="saveJpgBtn" style="flex:1;" disabled>🖼️ Save JPG</button>
+    </div>
+
+    <div class="note">
+      <b>Kaise Kaam Karta Hai:</b> Camera se photo khinchne ya file import karne ke baad kaagaz ke charon kinare khud pick hokar crop screen par aa jaate hain.
+    </div>
+  </div>
+
+  <!-- Right Workspace -->
+  <div class="workspace">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabCrop">✂️ 1. Corners Adjust</button>
+      <button type="button" class="tab-btn" id="tabResult">📄 2. Clean Scan Preview</button>
+    </div>
+
+    <div class="canvas-stage" id="canvasStage">
+      <div id="liveCamBox">
+        <video id="liveVideo" autoplay playsinline muted></video>
+        <div class="btn-row" style="width:100%; max-width:540px;">
+          <button type="button" class="success" id="captureFrameBtn" style="flex:1;">📸 Photo Khinchein &amp; Pick Corners</button>
+          <button type="button" id="stopCamBtn">✖ Band Karein</button>
+        </div>
+      </div>
+
+      <canvas id="cropCanvas"></canvas>
+      <canvas id="resultCanvas" style="display:none;"></canvas>
+      <span id="emptyHint" style="color:#78909c; font-size:13px; text-align:center;">
+        Camera Scan ya Gallery/Desktop se image chunein — photo aate hi kinare khud pick honge
+      </span>
+    </div>
+
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:12px; color:#90caf9; font-weight:bold;">Pages Queue (1 Saath PDF / JPG):</span>
+        <button type="button" id="clearQueueBtn" style="padding:3px 8px; font-size:11px; display:none;">🗑️ Clear All</button>
+      </div>
+      <div class="pages-strip" id="pagesStrip">
+        <span style="font-size:12px; color:#78909c;">Abhi koi page add nahi hua hai</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const { PDFDocument } = PDFLib;
+
+  let sourceCanvas = document.createElement('canvas');
+  let sourceCtx = sourceCanvas.getContext('2d');
+  let hasImage = false;
+
+  let corners = [
+    { x: 0.08, y: 0.08 },
+    { x: 0.92, y: 0.08 },
+    { x: 0.92, y: 0.92 },
+    { x: 0.08, y: 0.92 }
+  ];
+  let draggingIdx = -1;
+  let scanMode = 'bw';
+  let scannedPages = [];
+  let activeTab = 'crop';
+  let camStream = null;
+
+  const cameraBtn = document.getElementById('cameraBtn');
+  const cameraInput = document.getElementById('cameraInput');
+  const photoInput = document.getElementById('photoInput');
+  const dropZone = document.getElementById('dropZone');
+
+  const liveCamBox = document.getElementById('liveCamBox');
+  const liveVideo = document.getElementById('liveVideo');
+  const captureFrameBtn = document.getElementById('captureFrameBtn');
+  const stopCamBtn = document.getElementById('stopCamBtn');
+
+  const cropCanvas = document.getElementById('cropCanvas');
+  const cropCtx = cropCanvas.getContext('2d');
+  const resultCanvas = document.getElementById('resultCanvas');
+  const resultCtx = resultCanvas.getContext('2d');
+  const emptyHint = document.getElementById('emptyHint');
+  const statusLbl = document.getElementById('statusLbl');
+
+  const autoEdgeBtn = document.getElementById('autoEdgeBtn');
+  const fullEdgeBtn = document.getElementById('fullEdgeBtn');
+  const rotateBtn = document.getElementById('rotateBtn');
+  const addPageBtn = document.getElementById('addPageBtn');
+  const savePdfBtn = document.getElementById('savePdfBtn');
+  const saveJpgBtn = document.getElementById('saveJpgBtn');
+  const clearQueueBtn = document.getElementById('clearQueueBtn');
+  const threshRange = document.getElementById('threshRange');
+  const contrastRange = document.getElementById('contrastRange');
+
+  const tabCrop = document.getElementById('tabCrop');
+  const tabResult = document.getElementById('tabResult');
+
+  // Camera Scan: open live camera without live video loop; detect corners after photo is captured
+  cameraBtn.addEventListener('click', async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraInput.click();
+      return;
+    }
+    try {
+      stopLiveCamera();
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+        audio: false
+      });
+      liveVideo.srcObject = camStream;
+      emptyHint.style.display = 'none';
+      cropCanvas.style.display = 'none';
+      resultCanvas.style.display = 'none';
+      liveCamBox.style.display = 'flex';
+      statusLbl.innerText = '📹 Camera khula hai — photo khinchne par kinare khud pick honge';
+    } catch (err) {
+      cameraInput.click();
+    }
+  });
+
+  function stopLiveCamera() {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    liveCamBox.style.display = 'none';
+  }
+
+  stopCamBtn.addEventListener('click', () => {
+    stopLiveCamera();
+    if (hasImage) {
+      switchTab(activeTab);
+      statusLbl.innerText = '✅ Camera band';
+    } else {
+      emptyHint.style.display = 'block';
+      statusLbl.innerText = 'Camera ya Gallery/Desktop se image chunein';
+    }
+  });
+
+  // Capture photo first -> then auto-pick corners on the captured image
+  captureFrameBtn.addEventListener('click', () => {
+    if (!camStream || liveVideo.readyState < 2) return;
+    const vw = liveVideo.videoWidth;
+    const vh = liveVideo.videoHeight;
+    const snap = document.createElement('canvas');
+    snap.width = vw;
+    snap.height = vh;
+    snap.getContext('2d').drawImage(liveVideo, 0, 0, vw, vh);
+    stopLiveCamera();
+
+    setWorkingImage(snap);
+    switchTab('crop');
+    statusLbl.innerText = '✅ Photo khinch gayi aur kinare khud pick ho gaye!';
+  });
+
+  dropZone.addEventListener('click', () => photoInput.click());
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      handleFiles(e.dataTransfer.files);
+    }
+  });
+
+  cameraInput.addEventListener('change', e => {
+    if (e.target.files && e.target.files.length) {
+      handleFiles(e.target.files);
+    }
+    cameraInput.value = '';
+  });
+
+  photoInput.addEventListener('change', e => {
+    if (e.target.files && e.target.files.length) {
+      handleFiles(e.target.files);
+    }
+    photoInput.value = '';
+  });
+
+  function loadFileToImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function setWorkingImage(imgOrCanvas) {
+    stopLiveCamera();
+    const maxDim = 1850;
+    let w = imgOrCanvas.width, h = imgOrCanvas.height;
+    if (Math.max(w, h) > maxDim) {
+      const s = maxDim / Math.max(w, h);
+      w = Math.round(w * s);
+      h = Math.round(h * s);
+    }
+    sourceCanvas.width = w;
+    sourceCanvas.height = h;
+    sourceCtx.drawImage(imgOrCanvas, 0, 0, w, h);
+
+    hasImage = true;
+    emptyHint.style.display = 'none';
+    [autoEdgeBtn, fullEdgeBtn, rotateBtn, addPageBtn, saveJpgBtn].forEach(b => b.disabled = false);
+    corners = detectCornersForCanvas(sourceCanvas);
+    drawCropOverlay();
+    renderCleanScan();
+  }
+
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+    if (!files.length) {
+      alert('Sirf image files (JPG, PNG, WebP) select karein.');
+      return;
+    }
+
+    if (files.length === 1) {
+      statusLbl.innerText = '⏳ Photo load aur kinare pick ho rahe hain...';
+      const img = await loadFileToImage(files[0]);
+      setWorkingImage(img);
+      switchTab('crop');
+      statusLbl.innerText = '✅ Kinare khud pick ho gaye! Add Page karke PDF/JPG save karein';
+    } else {
+      statusLbl.innerText = `⏳ ${files.length} images auto-scan ho rahi hain...`;
+      for (let i = 0; i < files.length; i++) {
+        const img = await loadFileToImage(files[i]);
+        setWorkingImage(img);
+        const jpgUrl = resultCanvas.toDataURL('image/jpeg', 0.9);
+        scannedPages.push({
+          dataUrl: jpgUrl,
+          width: resultCanvas.width,
+          height: resultCanvas.height
+        });
+      }
+      updatePagesStrip();
+      switchTab('result');
+      statusLbl.innerText = `✅ ${files.length} pages queue mein add ho gaye! Ab 1 saath PDF ya JPG save karein`;
+    }
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    stopLiveCamera();
+    tabCrop.classList.toggle('active', tab === 'crop');
+    tabResult.classList.toggle('active', tab === 'result');
+    if (!hasImage) return;
+    cropCanvas.style.display = tab === 'crop' ? 'block' : 'none';
+    resultCanvas.style.display = tab === 'result' ? 'block' : 'none';
+    if (tab === 'result') renderCleanScan();
+  }
+
+  tabCrop.addEventListener('click', () => switchTab('crop'));
+  tabResult.addEventListener('click', () => switchTab('result'));
+
+  function detectCornersForCanvas(srcCan) {
+    const sw = 280;
+    const scale = sw / srcCan.width;
+    const sh = Math.max(80, Math.round(srcCan.height * scale));
+
+    const tmp = document.createElement('canvas');
+    tmp.width = sw;
+    tmp.height = sh;
+    const tCtx = tmp.getContext('2d');
+    tCtx.drawImage(srcCan, 0, 0, sw, sh);
+    const data = tCtx.getImageData(0, 0, sw, sh).data;
+
+    const borderSamples = [];
+    for (let x = 0; x < sw; x += 2) {
+      for (const y of [1, 3, sh - 4, sh - 2]) {
+        const i = (y * sw + x) * 4;
+        borderSamples.push([data[i], data[i + 1], data[i + 2]]);
+      }
+    }
+    for (let y = 0; y < sh; y += 2) {
+      for (const x of [1, 3, sw - 4, sw - 2]) {
+        const i = (y * sw + x) * 4;
+        borderSamples.push([data[i], data[i + 1], data[i + 2]]);
+      }
+    }
+
+    const medChannel = idx => {
+      const arr = borderSamples.map(s => s[idx]).sort((a, b) => a - b);
+      return arr[(arr.length / 2) | 0];
+    };
+    const bgR = medChannel(0), bgG = medChannel(1), bgB = medChannel(2);
+    const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+
+    const mask = new Uint8Array(sw * sh);
+    for (let y = 2; y < sh - 2; y++) {
+      for (let x = 2; x < sw - 2; x++) {
+        const idx = y * sw + x;
+        const p = idx * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        const colorDist = Math.hypot(r - bgR, g - bgG, b - bgB);
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
+        const isPaperTone = (lum > 145 && sat < 0.28 && bgLum < 175);
+        const isDistinctFromBg = colorDist > 42;
+
+        if (isDistinctFromBg || isPaperTone) {
+          mask[idx] = 1;
+        }
+      }
+    }
+
+    const cleaned = new Uint8Array(sw * sh);
+    for (let y = 2; y < sh - 2; y++) {
+      for (let x = 2; x < sw - 2; x++) {
+        let count = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            count += mask[(y + dy) * sw + (x + dx)];
+          }
+        }
+        if (count >= 13) cleaned[y * sw + x] = 1;
+      }
+    }
+
+    const visited = new Uint8Array(sw * sh);
+    let bestComp = [];
+    const cx0 = (sw / 2) | 0, cy0 = (sh / 2) | 0;
+
+    for (let y = 3; y < sh - 3; y++) {
+      for (let x = 3; x < sw - 3; x++) {
+        const start = y * sw + x;
+        if (!cleaned[start] || visited[start]) continue;
+
+        const comp = [];
+        const stack = [start];
+        visited[start] = 1;
+        let touchesCenter = false;
+
+        while (stack.length) {
+          const cur = stack.pop();
+          const cx = cur % sw;
+          const cy = (cur / sw) | 0;
+          comp.push({ x: cx, y: cy });
+          if (Math.abs(cx - cx0) < sw * 0.22 && Math.abs(cy - cy0) < sh * 0.22) {
+            touchesCenter = true;
+          }
+          const neighbors = [cur - 1, cur + 1, cur - sw, cur + sw];
+          for (const nb of neighbors) {
+            if (nb >= 0 && nb < sw * sh && cleaned[nb] && !visited[nb]) {
+              visited[nb] = 1;
+              stack.push(nb);
+            }
+          }
+        }
+
+        if (touchesCenter && comp.length > bestComp.length) {
+          bestComp = comp;
+        }
+      }
+    }
+
+    if (bestComp.length < sw * sh * 0.08 || bestComp.length > sw * sh * 0.94) {
+      return [
+        { x: 0.02, y: 0.02 },
+        { x: 0.98, y: 0.02 },
+        { x: 0.98, y: 0.98 },
+        { x: 0.02, y: 0.98 }
+      ];
+    }
+
+    let tl = { x: sw * 0.1, y: sh * 0.1, score: Infinity };
+    let tr = { x: sw * 0.9, y: sh * 0.1, score: -Infinity };
+    let br = { x: sw * 0.9, y: sh * 0.9, score: -Infinity };
+    let bl = { x: sw * 0.1, y: sh * 0.9, score: Infinity };
+
+    for (const pt of bestComp) {
+      const sum = pt.x + pt.y;
+      const diff = pt.x - pt.y;
+      if (sum < tl.score) tl = { x: pt.x, y: pt.y, score: sum };
+      if (diff > tr.score) tr = { x: pt.x, y: pt.y, score: diff };
+      if (sum > br.score) br = { x: pt.x, y: pt.y, score: sum };
+      if (diff < bl.score) bl = { x: pt.x, y: pt.y, score: diff };
+    }
+
+    const clamp = v => Math.min(0.995, Math.max(0.005, v));
+    return [
+      { x: clamp(tl.x / sw), y: clamp(tl.y / sh) },
+      { x: clamp(tr.x / sw), y: clamp(tr.y / sh) },
+      { x: clamp(br.x / sw), y: clamp(br.y / sh) },
+      { x: clamp(bl.x / sw), y: clamp(bl.y / sh) }
+    ];
+  }
+
+  function drawCropOverlay() {
+    if (!hasImage) return;
+    const w = sourceCanvas.width;
+    const h = sourceCanvas.height;
+    cropCanvas.width = w;
+    cropCanvas.height = h;
+
+    cropCtx.clearRect(0, 0, w, h);
+    cropCtx.drawImage(sourceCanvas, 0, 0);
+
+    cropCtx.save();
+    cropCtx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    cropCtx.beginPath();
+    cropCtx.rect(0, 0, w, h);
+    cropCtx.moveTo(corners[0].x * w, corners[0].y * h);
+    for (let i = 3; i >= 0; i--) {
+      cropCtx.lineTo(corners[i].x * w, corners[i].y * h);
+    }
+    cropCtx.closePath();
+    cropCtx.fill('evenodd');
+    cropCtx.restore();
+
+    cropCtx.save();
+    cropCtx.strokeStyle = '#00e676';
+    cropCtx.lineWidth = Math.max(3, Math.round(w / 260));
+    cropCtx.beginPath();
+    cropCtx.moveTo(corners[0].x * w, corners[0].y * h);
+    for (let i = 1; i < 4; i++) {
+      cropCtx.lineTo(corners[i].x * w, corners[i].y * h);
+    }
+    cropCtx.closePath();
+    cropCtx.stroke();
+
+    const r = Math.max(15, Math.round(w / 44));
+    corners.forEach((pt, idx) => {
+      const cx = pt.x * w;
+      const cy = pt.y * h;
+      cropCtx.beginPath();
+      cropCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      cropCtx.fillStyle = draggingIdx === idx ? '#ff9800' : 'rgba(2, 136, 209, 0.88)';
+      cropCtx.fill();
+      cropCtx.lineWidth = Math.max(3, Math.round(r * 0.22));
+      cropCtx.strokeStyle = '#ffffff';
+      cropCtx.stroke();
+    });
+
+    if (draggingIdx !== -1) {
+      const activePt = corners[draggingIdx];
+      const ax = activePt.x * w;
+      const ay = activePt.y * h;
+      const loupeR = Math.max(70, Math.round(Math.min(w, h) * 0.14));
+      const lx = activePt.x < 0.5 ? w - loupeR - 24 : loupeR + 24;
+      const ly = loupeR + 24;
+
+      cropCtx.save();
+      cropCtx.beginPath();
+      cropCtx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+      cropCtx.clip();
+      const zoom = 2.4;
+      cropCtx.drawImage(
+        sourceCanvas,
+        ax - loupeR / zoom, ay - loupeR / zoom, (loupeR * 2) / zoom, (loupeR * 2) / zoom,
+        lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2
+      );
+      cropCtx.strokeStyle = '#ff9800';
+      cropCtx.lineWidth = 2;
+      cropCtx.beginPath();
+      cropCtx.moveTo(lx - 18, ly); cropCtx.lineTo(lx + 18, ly);
+      cropCtx.moveTo(lx, ly - 18); cropCtx.lineTo(lx, ly + 18);
+      cropCtx.stroke();
+      cropCtx.restore();
+
+      cropCtx.beginPath();
+      cropCtx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+      cropCtx.lineWidth = 4;
+      cropCtx.strokeStyle = '#ff9800';
+      cropCtx.stroke();
+    }
+
+    cropCtx.restore();
+  }
+
+  function getPointerNorm(e) {
+    const rect = cropCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+    };
+  }
+
+  cropCanvas.addEventListener('pointerdown', e => {
+    if (!hasImage) return;
+    const p = getPointerNorm(e);
+    let bestIdx = -1, bestDist = 0.1;
+    corners.forEach((c, i) => {
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bestDist) { bestDist = d; bestIdx = i; }
+    });
+    if (bestIdx !== -1) {
+      draggingIdx = bestIdx;
+      cropCanvas.setPointerCapture(e.pointerId);
+      drawCropOverlay();
+    }
+  });
+
+  cropCanvas.addEventListener('pointermove', e => {
+    if (draggingIdx === -1) return;
+    corners[draggingIdx] = getPointerNorm(e);
+    drawCropOverlay();
+  });
+
+  function endDrag() {
+    if (draggingIdx !== -1) {
+      draggingIdx = -1;
+      drawCropOverlay();
+      renderCleanScan();
+    }
+  }
+  cropCanvas.addEventListener('pointerup', endDrag);
+  cropCanvas.addEventListener('pointercancel', endDrag);
+
+  autoEdgeBtn.addEventListener('click', () => {
+    if (!hasImage) return;
+    corners = detectCornersForCanvas(sourceCanvas);
+    drawCropOverlay();
+    renderCleanScan();
+    statusLbl.innerText = '🎯 Auto corners dobara set ho gaye';
+  });
+
+  fullEdgeBtn.addEventListener('click', () => {
+    corners = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 }
+    ];
+    drawCropOverlay();
+    renderCleanScan();
+  });
+
+  rotateBtn.addEventListener('click', () => {
+    if (!hasImage) return;
+    const rot = document.createElement('canvas');
+    rot.width = sourceCanvas.height;
+    rot.height = sourceCanvas.width;
+    const rCtx = rot.getContext('2d');
+    rCtx.translate(rot.width / 2, rot.height / 2);
+    rCtx.rotate(Math.PI / 2);
+    rCtx.drawImage(sourceCanvas, -sourceCanvas.width / 2, -sourceCanvas.height / 2);
+    sourceCanvas = rot;
+    sourceCtx = rCtx;
+
+    const rotatedCorners = corners.map(c => ({ x: 1 - c.y, y: c.x }));
+    corners = [rotatedCorners[3], rotatedCorners[0], rotatedCorners[1], rotatedCorners[2]];
+    drawCropOverlay();
+    renderCleanScan();
+  });
+
+  document.querySelectorAll('#filterGroup .chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      scanMode = btn.dataset.mode;
+      document.querySelectorAll('#filterGroup .chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (hasImage) {
+        renderCleanScan();
+        switchTab('result');
+      }
+    });
+  });
+
+  threshRange.addEventListener('input', () => {
+    document.getElementById('threshVal').innerText = threshRange.value;
+    if (hasImage) { renderCleanScan(); switchTab('result'); }
+  });
+
+  contrastRange.addEventListener('input', () => {
+    document.getElementById('contrastVal').innerText = contrastRange.value;
+    if (hasImage) { renderCleanScan(); switchTab('result'); }
+  });
+
+  function computeHomography(srcPts, dstPts) {
+    const A = [];
+    const B = [];
+    for (let i = 0; i < 4; i++) {
+      const xs = srcPts[i].x, ys = srcPts[i].y;
+      const xd = dstPts[i].x, yd = dstPts[i].y;
+      A.push([xd, yd, 1, 0, 0, 0, -xs * xd, -xs * yd]);
+      B.push(xs);
+      A.push([0, 0, 0, xd, yd, 1, -ys * xd, -ys * yd]);
+      B.push(ys);
+    }
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      let maxRow = i;
+      for (let k = i + 1; k < n; k++) {
+        if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+      }
+      [A[i], A[maxRow]] = [A[maxRow], A[i]];
+      [B[i], B[maxRow]] = [B[maxRow], B[i]];
+
+      const pivot = A[i][i] || 1e-9;
+      for (let j = i; j < n; j++) A[i][j] /= pivot;
+      B[i] /= pivot;
+
+      for (let k = 0; k < n; k++) {
+        if (k === i) continue;
+        const factor = A[k][i];
+        for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+        B[k] -= factor * B[i];
+      }
+    }
+    return [B[0], B[1], B[2], B[3], B[4], B[5], B[6], B[7], 1];
+  }
+
+  function renderCleanScan() {
+    if (!hasImage) return;
+    const sw = sourceCanvas.width;
+    const sh = sourceCanvas.height;
+
+    const p0 = { x: corners[0].x * sw, y: corners[0].y * sh };
+    const p1 = { x: corners[1].x * sw, y: corners[1].y * sh };
+    const p2 = { x: corners[2].x * sw, y: corners[2].y * sh };
+    const p3 = { x: corners[3].x * sw, y: corners[3].y * sh };
+
+    const topW = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const botW = Math.hypot(p2.x - p3.x, p2.y - p3.y);
+    const leftH = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+    const rightH = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+
+    let outW = Math.max(120, Math.round(Math.max(topW, botW)));
+    let outH = Math.max(120, Math.round(Math.max(leftH, rightH)));
+
+    const maxOut = 1654;
+    if (Math.max(outW, outH) > maxOut) {
+      const s = maxOut / Math.max(outW, outH);
+      outW = Math.round(outW * s);
+      outH = Math.round(outH * s);
+    }
+
+    resultCanvas.width = outW;
+    resultCanvas.height = outH;
+
+    const dstPts = [
+      { x: 0, y: 0 },
+      { x: outW, y: 0 },
+      { x: outW, y: outH },
+      { x: 0, y: outH }
+    ];
+    const H = computeHomography([p0, p1, p2, p3], dstPts);
+
+    const srcData = sourceCtx.getImageData(0, 0, sw, sh).data;
+    const outImgData = resultCtx.createImageData(outW, outH);
+    const dst = outImgData.data;
+
+    for (let y = 0; y < outH; y++) {
+      for (let x = 0; x < outW; x++) {
+        const denom = H[6] * x + H[7] * y + 1;
+        const sx = (H[0] * x + H[1] * y + H[2]) / denom;
+        const sy = (H[3] * x + H[4] * y + H[5]) / denom;
+
+        const dIdx = (y * outW + x) * 4;
+        if (sx < 0 || sx >= sw - 1 || sy < 0 || sy >= sh - 1) {
+          dst[dIdx] = 255; dst[dIdx + 1] = 255; dst[dIdx + 2] = 255; dst[dIdx + 3] = 255;
+          continue;
+        }
+
+        const x0 = sx | 0, y0 = sy | 0;
+        const fx = sx - x0, fy = sy - y0;
+        const w00 = (1 - fx) * (1 - fy);
+        const w10 = fx * (1 - fy);
+        const w01 = (1 - fx) * fy;
+        const w11 = fx * fy;
+
+        const i00 = (y0 * sw + x0) * 4;
+        const i10 = i00 + 4;
+        const i01 = i00 + sw * 4;
+        const i11 = i01 + 4;
+
+        dst[dIdx]     = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+        dst[dIdx + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+        dst[dIdx + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+        dst[dIdx + 3] = 255;
+      }
+    }
+
+    const threshAdj = parseInt(threshRange.value, 10) || 18;
+    const contrastAdj = parseInt(contrastRange.value, 10) || 38;
+
+    if (scanMode !== 'orig') {
+      const hist = new Uint32Array(256);
+      const totalPx = outW * outH;
+      for (let i = 0; i < dst.length; i += 16) {
+        const lum = (0.299 * dst[i] + 0.587 * dst[i + 1] + 0.114 * dst[i + 2]) | 0;
+        hist[lum]++;
+      }
+      let acc = 0, whitePt = 210;
+      const targetSample = (totalPx / 4) * 0.80;
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= targetSample) { whitePt = Math.max(120, v); break; }
+      }
+
+      const blackPt = Math.max(10, Math.min(whitePt - 30, 55 + contrastAdj));
+      const gain = 255 / Math.max(20, (whitePt - threshAdj) - blackPt);
+
+      for (let i = 0; i < dst.length; i += 4) {
+        let r = dst[i], g = dst[i + 1], b = dst[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        if (scanMode === 'bw') {
+          let v = (lum - blackPt) * gain;
+          if (v > 212) v = 255;
+          else if (v < 48) v = 0;
+          else v = Math.min(255, Math.max(0, v));
+          dst[i] = dst[i + 1] = dst[i + 2] = v;
+        } else if (scanMode === 'gray') {
+          let v = Math.min(255, Math.max(0, (lum - blackPt * 0.7) * gain));
+          dst[i] = dst[i + 1] = dst[i + 2] = v;
+        } else if (scanMode === 'magic') {
+          const scaleC = 255 / Math.max(60, whitePt - threshAdj);
+          r = Math.min(255, Math.max(0, (r - blackPt * 0.4) * scaleC));
+          g = Math.min(255, Math.max(0, (g - blackPt * 0.4) * scaleC));
+          b = Math.min(255, Math.max(0, (b - blackPt * 0.4) * scaleC));
+          if (r > 228 && g > 228 && b > 228) { r = g = b = 255; }
+          dst[i] = r; dst[i + 1] = g; dst[i + 2] = b;
+        }
+      }
+    }
+
+    resultCtx.putImageData(outImgData, 0, 0);
+  }
+
+  addPageBtn.addEventListener('click', () => {
+    if (!hasImage) return;
+    renderCleanScan();
+    const jpgUrl = resultCanvas.toDataURL('image/jpeg', 0.9);
+    scannedPages.push({
+      dataUrl: jpgUrl,
+      width: resultCanvas.width,
+      height: resultCanvas.height
+    });
+    updatePagesStrip();
+    statusLbl.innerText = `✅ Page ${scannedPages.length} queue mein add ho gaya!`;
+  });
+
+  clearQueueBtn.addEventListener('click', () => {
+    scannedPages = [];
+    updatePagesStrip();
+  });
+
+  function updatePagesStrip() {
+    const strip = document.getElementById('pagesStrip');
+    document.getElementById('pageCount').innerText = scannedPages.length;
+    savePdfBtn.disabled = scannedPages.length === 0 && !hasImage;
+    saveJpgBtn.disabled = !hasImage && scannedPages.length === 0;
+    clearQueueBtn.style.display = scannedPages.length > 0 ? 'inline-block' : 'none';
+
+    if (!scannedPages.length) {
+      strip.innerHTML = '<span style="font-size:12px; color:#78909c;">Abhi koi page add nahi hua hai</span>';
+      return;
+    }
+
+    strip.innerHTML = '';
+    scannedPages.forEach((pg, idx) => {
+      const card = document.createElement('div');
+      card.className = 'page-thumb';
+      card.innerHTML = `
+        <button type="button" class="del-pg" title="Remove">×</button>
+        <img src="${pg.dataUrl}" alt="Page ${idx + 1}" />
+        <span>Page ${idx + 1}</span>
+      `;
+      card.querySelector('.del-pg').onclick = () => {
+        scannedPages.splice(idx, 1);
+        updatePagesStrip();
+      };
+      strip.appendChild(card);
+    });
+  }
+
+  function triggerDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  saveJpgBtn.addEventListener('click', () => {
+    if (scannedPages.length > 0) {
+      scannedPages.forEach((pg, idx) => {
+        setTimeout(() => {
+          const suffix = scannedPages.length === 1 ? '' : `_Page_${idx + 1}`;
+          triggerDownload(pg.dataUrl, `Scanned_Doc${suffix}.jpg`);
+        }, idx * 250);
+      });
+      statusLbl.innerText = `✅ ${scannedPages.length} JPG file(s) download ho rahi hain!`;
+    } else if (hasImage) {
+      renderCleanScan();
+      const url = resultCanvas.toDataURL('image/jpeg', 0.92);
+      triggerDownload(url, `Scanned_Doc.jpg`);
+      statusLbl.innerText = '✅ JPG scan download ho gaya!';
+    }
+  });
+
+  savePdfBtn.addEventListener('click', async () => {
+    if (!scannedPages.length && hasImage) {
+      renderCleanScan();
+      scannedPages.push({
+        dataUrl: resultCanvas.toDataURL('image/jpeg', 0.9),
+        width: resultCanvas.width,
+        height: resultCanvas.height
+      });
+      updatePagesStrip();
+    }
+    if (!scannedPages.length) return;
+
+    savePdfBtn.disabled = true;
+    savePdfBtn.innerText = '⏳ PDF ban rahi hai...';
+
+    try {
+      const pdfDoc = await PDFDocument.create();
+      const sizeOpt = document.getElementById('pdfPageSize').value;
+
+      for (const pg of scannedPages) {
+        const img = await pdfDoc.embedJpg(pg.dataUrl);
+        let pageW, pageH;
+
+        if (sizeOpt === 'a4') {
+          pageW = 595.28; pageH = 841.89;
+        } else if (sizeOpt === 'letter') {
+          pageW = 612; pageH = 792;
+        } else {
+          pageW = pg.width * 0.75;
+          pageH = pg.height * 0.75;
+        }
+
+        if (sizeOpt !== 'fit' && pg.width > pg.height && pageH > pageW) {
+          [pageW, pageH] = [pageH, pageW];
+        }
+
+        const page = pdfDoc.addPage([pageW, pageH]);
+        const scale = Math.min(pageW / pg.width, pageH / pg.height);
+        const drawW = pg.width * scale;
+        const drawH = pg.height * scale;
+        const x = (pageW - drawW) / 2;
+        const y = (pageH - drawH) / 2;
+
+        page.drawImage(img, { x, y, width: drawW, height: drawH });
+      }
+
+      const outBytes = await pdfDoc.save();
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `Scanned_Documents_${scannedPages.length}Pages.pdf`);
+      statusLbl.innerText = `✅ ${scannedPages.length} pages ki 1 PDF download ho gayi!`;
+    } catch (err) {
+      alert('PDF Error: ' + err.message);
+    } finally {
+      savePdfBtn.disabled = false;
+      savePdfBtn.innerText = '📑 Save PDF (All Pages)';
+    }
+  });
+</script>
+</body>
+</html>
