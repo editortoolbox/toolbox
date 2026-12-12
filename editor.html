@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>🛠️ PDF Page Editor Studio (Zero-Bloat Base-Clone Engine)</title>
-  <script src="../lib/pdf.min.js"></script>
-  <script src="../lib/pdf-lib.min.js"></script>
+  <script src="pdf.min.js"></script>
+  <script src="pdf-lib.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body {
@@ -333,7 +333,7 @@
 </div>
 
 <script>
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
 
   const PAGE_SIZES_PT = {
     A4: [595.28, 841.89],

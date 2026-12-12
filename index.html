@@ -56,8 +56,8 @@ const open_=new Promise((ok,no)=>{const r=indexedDB.open('kitab-toolbox',1);r.on
 const db=(mode,fn)=>open_.then(d=>new Promise((ok,no)=>{const tx=d.transaction('tools',mode),r=fn(tx.objectStore('tools'));tx.oncomplete=()=>ok(r.result);tx.onerror=tx.onabort=()=>no(tx.error)}));
 const fail=()=>alert('Could not save. Check free storage and that this is not a private window.');
 async function refresh(){U=await db('readonly',st=>st.getAll());T=[...B,...U.map(u=>[u.id,u.name,u.cat,u.icon])];route()}
-function src(id){const u=U.find(u=>u.id==id);if(!u)return'tools/'+id+'.html';
- let h=u.html;if(location.protocol.startsWith('http'))h=h.replace(/https:\/\/(?:unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\/[^"'\s]*?\/(pdf\.min|pdf\.worker\.min|pdf-lib\.min|jszip\.min)\.js/g,(m,n)=>new URL('lib/'+n+'.js',location.href).href);
+function src(id){const u=U.find(u=>u.id==id);if(!u)return id+'.html';
+ let h=u.html;if(location.protocol.startsWith('http'))h=h.replace(/https:\/\/(?:unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\/[^"'\s]*?\/(pdf\.min|pdf\.worker\.min|pdf-lib\.min|jszip\.min)\.js/g,(m,n)=>new URL(n+'.js',location.href).href);
  return URL.createObjectURL(new Blob([h],{type:'text/html;charset=utf-8'}))}
 $('add').onclick=()=>$('dlg').showModal();$('no').onclick=()=>$('dlg').close();
 $('af').onchange=()=>{const f=$('af').files[0];if(f&&!$('an').value)$('an').value=f.name.replace(/\.html?$/i,'').replace(/[_-]+/g,' ').trim()};
@@ -75,4 +75,4 @@ if(load('dark',matchMedia('(prefers-color-scheme:dark)').matches))document.docum
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('install').hidden=false});$('install').onclick=()=>{ip.prompt();$('install').hidden=true};
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 route();refresh().catch(()=>{});
-</script><script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-firestore-compat.js"></script><script src="sync.js"></script></body></html>
+</script><script src="firebase-app-compat.js"></script><script src="firebase-auth-compat.js"></script><script src="firebase-firestore-compat.js"></script><script src="sync.js"></script></body></html>

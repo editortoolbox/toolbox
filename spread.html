@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PDF Splitter & Spread Cutter Studio</title>
-  <script src="../lib/pdf.min.js"></script>
-  <script src="../lib/pdf-lib.min.js"></script>
+  <script src="pdf.min.js"></script>
+  <script src="pdf-lib.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body { margin: 0; background: #14171d; color: #e4e7ec; padding: 14px; }
@@ -159,7 +159,7 @@
 
 <script>
   if (typeof pdfjsLib !== 'undefined') {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
   }
 
   let normalizedPdfBytes = null, pdfDocJS = null, totalPages = 0, previewPage = 1;

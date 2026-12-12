@@ -6,9 +6,9 @@
   <title>PDF to Image Converter Pro</title>
   
   <!-- Mozilla PDF.js Library for Rendering -->
-  <script src="../lib/pdf.min.js"></script>
+  <script src="pdf.min.js"></script>
   <!-- JSZip Library for Downloading All as ZIP -->
-  <script src="../lib/jszip.min.js"></script>
+  <script src="jszip.min.js"></script>
   
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
@@ -170,7 +170,7 @@
 
 <script>
   // Set up PDF.js Worker
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
 
   let pdfFile = null;
   let originalFileName = "";

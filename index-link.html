@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Exact 1-Tap PDF Index Linker</title>
-  <script src="../lib/pdf.min.js"></script>
-  <script src="../lib/pdf-lib.min.js"></script>
+  <script src="pdf.min.js"></script>
+  <script src="pdf-lib.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body { margin: 0; background: #14171d; color: #e4e7ec; display: flex; flex-direction: column; min-height: 100vh; }
@@ -137,7 +137,7 @@
 </div>
 
 <script>
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '../lib/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
 
   let pdfBytes = null, pdfDoc = null, totalPages = 0, currPage = 1;
   let selectedId = null, tapMode = true, links = [], pendingYRatio = 0, origFileName = "Clickable_Book.pdf";
