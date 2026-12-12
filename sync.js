@@ -11,12 +11,12 @@ const server={source:'server'};
 async function upload(u){
   const ref=col().doc(u.id),bytes=new TextEncoder().encode(u.html),n=Math.ceil(bytes.length/SIZE);
   for(let i=0;i<n;i++)await ref.collection('parts').doc(String(i)).set({data:Bytes.fromUint8Array(bytes.slice(i*SIZE,(i+1)*SIZE))});
-  await ref.set({name:u.name,cat:u.cat,icon:u.icon,n,deleted:false});
+  await ref.set({name:u.name,cat:u.cat,icon:u.icon,n,ver:u.ver||0,deleted:false});
 }
 async function download(id,m){
   const parts=[];
   for(let i=0;i<m.n;i++){const d=await col().doc(id).collection('parts').doc(String(i)).get(server);parts.push(d.data().data.toUint8Array())}
-  return{id,name:m.name,cat:m.cat,icon:m.icon,html:await new Blob(parts).text()};
+  return{id,ver:m.ver||0,name:m.name,cat:m.cat,icon:m.icon,html:await new Blob(parts).text()};
 }
 async function run(){
   const uid=auth.currentUser.uid;
@@ -32,7 +32,8 @@ async function run(){
     if(u.owner&&u.owner!=uid)continue; // belongs to another account
     const m=cloud.get(u.id);
     if(m&&m.deleted&&!u.restored){await db('readwrite',s=>s.delete(u.id));continue}
-    if(!m||m.deleted)await upload(u);
+    if(!m||m.deleted||(u.ver||0)>(m.ver||0))await upload(u);
+    else if((m.ver||0)>(u.ver||0)){Object.assign(u,await download(u.id,m));frames[u.id]?.remove();delete frames[u.id]}
     delete u.restored;u.owner=uid;await db('readwrite',s=>s.put(u));
   }
   const have=new Set(local.map(u=>u.id)),gone=new Set(load('del',[]).map(d=>d.id));
