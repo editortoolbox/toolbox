@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kitab Toolbox</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f4c5c">
+<style>
+:root{--bg:#eef3f4;--card:#fff;--ink:#102a33;--mute:#5b7078;--brand:#0f4c5c;--gold:#e0a526;--line:#d5e0e3}
+.dark{--bg:#0d1b21;--card:#152a32;--ink:#e7f0f2;--mute:#93a9b0;--line:#27414a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--brand);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:10px;align-items:center;border-bottom:4px solid var(--gold)}
+h1{font-size:19px;margin:0;flex:1}button,input{font:inherit;color:inherit}button{cursor:pointer}
+header button{background:#ffffff22;border:0;border-radius:8px;padding:7px 12px}
+#home{height:calc(100% - 70px - env(safe-area-inset-top));overflow:auto;padding:16px;max-width:1100px;margin:auto}
+#stats{display:flex;gap:24px;margin-bottom:14px;color:var(--mute)}#stats b{display:block;font-size:24px;color:var(--ink)}
+#q{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#tabs{display:flex;gap:8px;overflow:auto;padding:12px 0}#tabs button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;white-space:nowrap}#tabs .on{background:var(--brand);color:#fff}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-bottom:30px}
+.c{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.c .o{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:16px 14px}.c .o:focus-visible{outline:3px solid var(--gold)}
+.c i{font-style:normal;font-size:30px;display:block}.c b{display:block;margin-top:8px}.c small{color:var(--mute)}
+.f{position:absolute;top:8px;right:8px;background:none;border:0;font-size:20px;color:var(--gold)}
+#bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#bar button,dialog button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px}#add,#ok{background:var(--brand)!important;color:#fff}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(92vw,380px)}dialog label{display:block;margin:10px 0}dialog input{display:block;width:100%;margin-top:4px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px}.x{background:none;border:0;color:var(--mute);padding:0 14px 10px}
+#view{display:none;height:calc(100% - 70px - env(safe-area-inset-top))}iframe{width:100%;height:100%;border:0;background:#fff}
+.open #home{display:none}.open #view{display:block}#back{display:none}.open #back{display:block}
+</style></head><body>
+<header><button id="back">‹ Back</button><h1 id="title">Kitab Toolbox</h1><button id="install" hidden>Install</button><button id="theme" aria-label="Change theme">🌓</button></header>
+<main id="home"><div id="stats"></div><div id="bar"><button id="add">+ Add tool</button><button id="exp">Backup my tools</button><button id="imp">Restore</button></div>
+<input type="file" id="jf" accept=".json" hidden><input type="file" id="uf" accept=".html,.htm" hidden><dialog id="dlg"><h2>Add a tool</h2><label>HTML file<input type="file" id="af" accept=".html,.htm"></label><label>Name<input id="an"></label><label>Category<input id="ac" list="cl" placeholder="My Tools"></label><datalist id="cl"><option>PDF<option>Books<option>Convert<option>Image<option>My Tools</datalist><label>Icon (emoji)<input id="ai" maxlength="4" placeholder="🧰"></label><p>Only add files you trust.</p><button id="ok">Save tool</button> <button id="no">Cancel</button></dialog><input id="q" type="search" placeholder="Search tools" aria-label="Search tools"><div id="tabs"></div><div id="grid"></div></main>
+<div id="view"></div>
+<script>
+const B=[["merge", "PDF Merger", "PDF", "🧩"], ["spread", "Spread Cutter", "PDF", "✂️"], ["cutter", "2-in-1 / 4-in-1 Cutter", "PDF", "🔪"], ["editor", "Page Editor", "PDF", "🛠️"], ["compress", "PDF Compressor", "PDF", "🗜️"], ["numbers", "Page Numbers & Header", "PDF", "🔢"], ["watermark", "Watermark Studio", "PDF", "💧"], ["password", "Password & Unlock", "PDF", "🔐"], ["sign", "Form Filler & Signer", "PDF", "✍️"], ["index-link", "Index Linker", "Books", "📑"], ["social", "Social & Web Links", "Books", "🔗"], ["book", "Arabic / Urdu Book Studio", "Books", "📖"], ["book-batch", "Urdu / Arabic Batch Studio", "Books", "📚"], ["img2pdf", "Image to PDF", "Convert", "🖼️"], ["pdf2img", "PDF to Image", "Convert", "📤"], ["scanner", "Document Scanner", "Convert", "📷"], ["restore", "Image Restoration HD", "Image", "🎨"], ["img-compress", "Compressor & Resizer", "Image", "📉"], ["img-merge", "Image Merger", "Image", "🪟"], ["passport", "Passport Photo Studio", "Image", "🪪"], ["qr-card", "QR Card & Poster Studio", "Image", "🔳"], ["card-cutter", "ID Card Cutter", "Image", "💳"]];let T=[...B],U=[];const $=i=>document.getElementById(i),frames={};let cat='All';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let fav=load('fav',[]),recent=load('recent',[]);
+function draw(){
+ const q=$('q').value.toLowerCase();
+ $('stats').innerHTML=[[T.length,'Tools'],[fav.length,'Favorites']].map(a=>`<span><b>${a[0]}</b>${a[1]}</span>`).join('');
+ $('tabs').innerHTML=[...new Set(['All','Favorites','Recent','PDF','Books','Convert','Image',...U.map(u=>u.cat)])].map(c=>`<button class="${c==cat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+ let l=T.filter(t=>cat=='All'||t[2]==cat||cat=='Favorites'&&fav.includes(t[0])||cat=='Recent'&&recent.includes(t[0]));
+ if(cat=='Recent')l.sort((a,b)=>recent.indexOf(a[0])-recent.indexOf(b[0]));
+ l=l.filter(t=>(t[1]+t[2]).toLowerCase().includes(q));
+ $('grid').innerHTML=l.map(([s,n,c,i])=>`<div class="c"><button class="o" data-o="${s}"><i>${esc(i)}</i><b>${esc(n)}</b><small>${esc(c)}</small></button><button class="f" data-f="${s}" aria-label="Favorite ${esc(n)}">${fav.includes(s)?'★':'☆'}</button><button class="x" data-up="${s}">Update</button>${s.startsWith('u-')?`<button class="x" data-x="${s}">Remove</button>`:U.some(u=>u.id=='b-'+s)?`<button class="x" data-x="b-${s}">Use original</button>`:''}</div>`).join('')||'<p>No tools here yet. Open a tool or tap ☆ to add one.</p>';
+}
+function route(){
+ const t=T.find(t=>t[0]==location.hash.slice(1));
+ document.body.classList.toggle('open',!!t);$('title').textContent=t?t[1]:'Kitab Toolbox';
+ for(const k in frames)frames[k].hidden=!t||k!=t[0];
+ if(t&&!frames[t[0]]){const f=document.createElement('iframe');f.src=src(t[0]);f.title=t[1];f.allow='camera; clipboard-write';$('view').append(f);frames[t[0]]=f}
+ if(!t)draw();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{c,o,f,x,up}=b.dataset;
+ if(up){upId=up;$('uf').value='';$('uf').click()}
+ if(x&&confirm(x.startsWith('b-')?'Go back to the original tool?':'Remove this tool from the app?')){const u=U.find(u=>u.id==x);if(u&&u.owner)save('del',[...load('del',[]),{id:x,owner:u.owner}]);db('readwrite',st=>st.delete(x)).then(()=>drop(x)).then(refresh).then(()=>window.sync?.())}
+ if(c){cat=c;draw()}
+ if(f){fav=fav.includes(f)?fav.filter(x=>x!=f):[...fav,f];save('fav',fav);draw()}
+ if(o){recent=[o,...recent.filter(x=>x!=o)].slice(0,6);save('recent',recent);location.hash=o}});
+const esc=v=>String(v).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const open_=new Promise((ok,no)=>{const r=indexedDB.open('kitab-toolbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('tools',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const db=(mode,fn)=>open_.then(d=>new Promise((ok,no)=>{const tx=d.transaction('tools',mode),r=fn(tx.objectStore('tools'));tx.oncomplete=()=>ok(r.result);tx.onerror=tx.onabort=()=>no(tx.error)}));
+const fail=()=>alert('Could not save. Check free storage and that this is not a private window.');
+async function refresh(){U=await db('readonly',st=>st.getAll());T=[...B,...U.filter(u=>u.id.startsWith('u-')).map(u=>[u.id,u.name,u.cat,u.icon])];route()}
+function src(id){const u=U.find(u=>u.id==id||u.id=='b-'+id);if(!u)return id+'.html';
+ let h=u.html;if(location.protocol.startsWith('http'))h=h.replace(/(["'])(?:https:\/\/(?:unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\/[^"'\s]*?\/|\.\.\/lib\/|lib\/)?(pdf\.min|pdf\.worker\.min|pdf-lib\.min|jszip\.min)\.js\1/g,(m,q,n)=>q+new URL(n+'.js',location.href).href+q);
+ return URL.createObjectURL(new Blob([h],{type:'text/html;charset=utf-8'}))}
+$('add').onclick=()=>$('dlg').showModal();$('no').onclick=()=>$('dlg').close();
+$('af').onchange=()=>{const f=$('af').files[0];if(f&&!$('an').value)$('an').value=f.name.replace(/\.html?$/i,'').replace(/[_-]+/g,' ').trim()};
+$('ok').onclick=async()=>{const f=$('af').files[0];if(!f)return alert('Choose an HTML file first.');
+ try{await db('readwrite',st=>st.put({id:'u-'+Date.now(),name:$('an').value.trim()||f.name,cat:$('ac').value.trim()||'My Tools',icon:$('ai').value.trim()||'🧰',html:HTML}));}catch{return fail()}
+ $('dlg').close();for(const i of ['af','an','ac','ai'])$(i).value='';refresh().then(()=>window.sync?.())};
+let HTML='';$('af').addEventListener('change',async()=>{HTML=await($('af').files[0]?.text()??'')});
+const drop=id=>{const k=id.replace(/^b-/,'');frames[k]?.remove();delete frames[k]};let upId;$('uf').onchange=async()=>{const file=$('uf').files[0];if(!file)return;
+ const t=B.find(t=>t[0]==upId),u=U.find(u=>u.id==upId||u.id=='b-'+upId)||(t&&{id:'b-'+t[0],name:t[1],cat:t[2],icon:t[3]});if(!u||!confirm('Replace "'+u.name+'" with '+file.name+'?'))return;
+ try{const html=await file.text();if(!html.trim())return alert('This file is empty.');
+  await db('readwrite',st=>st.put({...u,html,ver:Date.now(),restored:true}))}catch{return fail()}
+ drop(u.id);await refresh();window.sync?.();alert('Tool updated.')};
+$('exp').onclick=()=>{if(!U.length)return alert('You have not added any tools yet.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(U)],{type:'application/json'}));a.download='my-tools-backup.json';a.click()};
+$('imp').onclick=()=>$('jf').click();
+$('jf').onchange=async()=>{try{const l=JSON.parse(await $('jf').files[0].text()).filter(u=>/^(u-\d+|b-[a-z0-9-]+)$/.test(u.id)&&u.name&&u.html);for(const u of l)await db('readwrite',st=>st.put({id:u.id,name:String(u.name),cat:String(u.cat||'My Tools'),icon:String(u.icon||'🧰'),html:String(u.html),ver:Number(u.ver)||0,restored:true}));alert(l.length+' tools restored.');refresh().then(()=>window.sync?.())}catch{alert('This is not a valid backup file.')}$('jf').value=''};
+navigator.storage?.persist?.();
+$('q').oninput=draw;$('back').onclick=()=>location.hash='';onhashchange=route;
+$('theme').onclick=()=>save('dark',document.documentElement.classList.toggle('dark'));
+if(load('dark',matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.classList.add('dark');
+let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('install').hidden=false});$('install').onclick=()=>{ip.prompt();$('install').hidden=true};
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+route();refresh().catch(()=>{});
+</script><script src="firebase-app-compat.js"></script><script src="firebase-auth-compat.js"></script><script src="firebase-firestore-compat.js"></script><script src="sync.js"></script></body></html>
