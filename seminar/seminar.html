@@ -23,6 +23,10 @@ input,select{box-sizing:border-box;width:100%;padding:10px;margin:4px 0;border:1
 input[type=checkbox]{width:auto}
 button{padding:10px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px;background:var(--main);color:#fff;font:inherit}
 button.red{background:#a8322a}
+.tabhide{display:none!important}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.tabbtn{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tabbtn.on{background:var(--main);color:#fff}
 .catrow{display:grid;grid-template-columns:1fr 54px 80px auto;gap:6px;align-items:center}
 input[type=color]{padding:2px;height:42px}
 [hidden]{display:none!important}
@@ -48,10 +52,14 @@ input[type=color]{padding:2px;height:42px}
 
 <div id="app" hidden>
 <button id="logout">Logout</button>
+<nav id="tabs"></nav>
 <section>
-<h2>Seminar</h2>
+<h2>Seminar chunein</h2>
 <select id="seminar"></select>
-<div class="admin">
+</section>
+<section class="admin" data-tab="seminar">
+<h2>Naya seminar</h2>
+<div>
 <input id="title" placeholder="Naye seminar ka naam">
 <input id="date" type="date">
 <input id="venue" placeholder="Maqam">
@@ -60,7 +68,7 @@ input[type=color]{padding:2px;height:42px}
 </div>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="madrasa">
 <h2>Madrasa ki settings (ek baar)</h2>
 <input id="mName" placeholder="Madrasa ka naam">
 <input id="mAddr" placeholder="Pata ya raabta number (chahein to)">
@@ -71,7 +79,7 @@ input[type=color]{padding:2px;height:42px}
 <button id="rmLogo" class="red">Logo hatayein</button>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="seminar">
 <h2>Is seminar ki settings</h2>
 <label>Card par sarkhi (jaise Dawat Nama)</label>
 <input id="hdr" placeholder="Dawat Nama">
@@ -88,7 +96,7 @@ input[type=color]{padding:2px;height:42px}
 <button id="delSem" class="red">Ye seminar mitayein</button>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="seminar">
 <h2>Excel sheet dalein</h2>
 <p>Headings: <b>Name</b>, <b>Mobile</b>, aur chahein to <b>Hadya</b> (raqam) aur <b>Qism</b> (wohi naam likhein jo settings mein rakha ho).</p>
 <input id="file" type="file" accept=".xlsx,.xls">
@@ -99,7 +107,7 @@ input[type=color]{padding:2px;height:42px}
 <button id="zip">Cards ZIP download</button>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="seminar">
 <h2>Naya mehman jodein (jo list mein nahi)</h2>
 <input id="aName" placeholder="Naam">
 <input id="aPhone" placeholder="Mobile">
@@ -109,14 +117,14 @@ input[type=color]{padding:2px;height:42px}
 <button id="addG">Mehman jodein aur card banayein</button>
 </section>
 
-<section>
+<section data-tab="entry">
 <h2>Entry</h2>
 <button id="start">Camera se scan karein</button>
 <button id="stop">Camera band karein</button>
 <div id="reader"></div>
 </section>
 
-<section>
+<section data-tab="list">
 <h2 id="count">Mehman</h2>
 <input id="search" placeholder="Naam ya mobile se talash karein">
 <select id="filt"></select>
@@ -127,13 +135,13 @@ input[type=color]{padding:2px;height:42px}
 </span>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="record">
 <h2>Tabdeeli ka record</h2>
 <button id="showLog">Record dikhayein</button>
 <div id="logList"></div>
 </section>
 
-<section class="admin">
+<section class="admin" data-tab="madrasa">
 <h2>Sub login</h2>
 <input id="sEmail" type="email" placeholder="Volunteer ka email">
 <input id="sPass" placeholder="Password (kam se kam 6 huroof)">
@@ -201,6 +209,21 @@ const fail = e => show('Kaam nahi hua: ' + e.message, 'bad');
 $('login').onclick = () => auth.signInWithEmailAndPassword($('email').value.trim(), $('pass').value).catch(fail);
 $('logout').onclick = () => auth.signOut();
 
+function setTab(t){
+  document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('tabhide', el.dataset.tab !== t));
+  document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+}
+function buildTabs(){
+  const all = [['entry', 'Entry'], ['list', 'Mehman']];
+  if (isAdmin) all.push(['seminar', 'Seminar'], ['madrasa', 'Madrasa aur login'], ['record', 'Record']);
+  $('tabs').replaceChildren(...all.map(([k, label]) => {
+    const b = document.createElement('button');
+    b.className = 'tabbtn'; b.dataset.t = k; b.textContent = label;
+    b.onclick = () => { if (k !== 'entry') stopScan(); setTab(k); };
+    return b;
+  }));
+  setTab(isAdmin ? 'seminar' : 'entry');
+}
 async function stopScan(){
   if (!scanner) return;
   const s = scanner; scanner = null;
@@ -224,6 +247,7 @@ auth.onAuthStateChanged(async user => {
     }
     $('loginBox').hidden = true; $('app').hidden = false; show('');
     document.querySelectorAll('.admin').forEach(el => el.hidden = !isAdmin);
+    buildTabs();
     subs.push(db.collection('seminars').onSnapshot(s => {
       const chosen = $('seminar').value;
       seminars = {};
